@@ -1,6 +1,6 @@
 import { useState } from "react";
 import MoneyInput from "./MoneyInput";
-import { Modal, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import RadioBtn from "../Buttons/RadioBtn";
 import { Picker } from "@react-native-picker/picker";
 import Btn from "../Buttons/Btn";
@@ -126,7 +126,7 @@ export default function GiveAndTake({ envelope, handleBack }: GiveAndTakeProps) 
     if (loadingText) return <Loading text={loadingText} />
 
   return (
-      <ScrollView contentContainerClassName="w-full min-h-screen items-center justify-center bg-my-white-light">
+      <ScrollView contentContainerClassName="items-center justify-center" className="w-full h-full  bg-my-white-light">
         <View className="w-full h-fit  items-center justify-center bg-my-black-base p-4">
           <MyText className="text-2xl font-bold mb-4 text-my-white-dark">Give and Take</MyText>
           <View className="items-center gap-2 w-full">

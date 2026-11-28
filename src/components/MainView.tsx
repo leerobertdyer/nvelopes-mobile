@@ -791,7 +791,7 @@ export default function MainView() {
       <View className="w-full text-center items-center flex-1 bg-my-white-light">
         {showLoading && <Loading text={loadingText} />}
         <DraxProvider>
-          <ScrollView className="w-full h-full" contentContainerClassName="items-center">
+          <ScrollView keyboardShouldPersistTaps="handled" className="w-full h-full" contentContainerClassName="items-center">
             <Header
               handleAddCash={() => setIsAddingCash(true)}
               handleSpendCash={() => setIsSpendingCash(true)}
