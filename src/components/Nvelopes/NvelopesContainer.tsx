@@ -195,7 +195,7 @@ export default function Nvelopes({
           onReorder={handleReorderNvelopes}
           envelopes={envelopes}
           onPress={handleSelectListEnvelope}
-          leading={<NewNvelopeCard />}
+          addNvelopeCard={<NewNvelopeCard />}
         />
       )}
     </View>

@@ -97,11 +97,9 @@ export default function MainView() {
   const paymentsThisPeriod = useMemo(() => {
     if (!payDate || !payments?.length || !payPeriodInterval) return [];
     const virtual = getVirtualPaymentsForCurrentPeriod(payments, payPeriodInterval, payDate);
-    console.log({virtual, payments})
     // Hide paid-off debts from main payment view (they appear on Debt page)
     return virtual.filter((p) => !(p.type === "DEBT" && p.total != null && p.total <= 0));
   }, [payments, payDate, payPeriodInterval]);
-
 
   async function handleEditPayment(p: Payment) {
     setPaymentToEdit(p);
@@ -580,20 +578,21 @@ export default function MainView() {
     setEnvelopeToEdit(envelope);
   }
 
-  async function addCashToEnvelope() {
+  async function addCashToEnvelope(optionalAmount: number | undefined) {
     const n = envelopes.find((e) => e.id === envelopeToEdit?.id);
-    if (!n || cashAmount <= 0 || !user) return;
+    if (!n || (cashAmount <= 0 && !optionalAmount) || !user) return;
     setLoadingText("Filling Nvelope...");
     setShowLoading(true);
-    const newEnvelopes = [...envelopes].map((e) => (e.id === n.id ? { ...n, total: n.total + cashAmount } : e));
-    await updateBudgetStateAndDBB(cashAmount * -1, activeBudgetId!, totalSpendingBudget, setTotalSpendingBudget);
+    const amountToUse = optionalAmount ?? cashAmount;
+    const newEnvelopes = [...envelopes].map((e) => (e.id === n.id ? { ...n, total: n.total + amountToUse } : e));
+    await updateBudgetStateAndDBB(amountToUse * -1, activeBudgetId!, totalSpendingBudget, setTotalSpendingBudget);
     await editDatabaseWithTransaction({
       t: {
         id: createTransactionId(user),
         type: "FILL",
-        description: `Added $${cashAmount} to ${n.name}`,
+        description: `Added $${amountToUse} to ${n.name}`,
         nvelopeOrPaymentId: n.id,
-        amount: cashAmount,
+        amount: amountToUse,
         createdAt: firestore.Timestamp.now(),
         createdBy: user.email ?? user.uid,
       },
@@ -601,7 +600,7 @@ export default function MainView() {
       func: () => editEnvelopes(newEnvelopes, activeBudgetId!),
     });
     setEnvelopes(newEnvelopes);
-    Toast.show({ type: "success", text1: `${cashAmount} added to ${n.name}` });
+    Toast.show({ type: "success", text1: `${amountToUse} added to ${n.name}` });
     resetState();
   }
 

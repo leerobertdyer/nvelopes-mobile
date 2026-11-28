@@ -38,12 +38,12 @@ export default function DraggableNvelope({
   envelopes,
   onReorder,
   onPress,
-  leading,
+  addNvelopeCard,
 }: {
   envelopes: Nvelope[];
   onReorder: (newOrder: Nvelope[]) => void;
   onPress: (n: Nvelope) => void;
-  leading?: React.ReactNode;
+  addNvelopeCard?: React.ReactNode;
 }) {
   const [draggingId, setDraggingId] = useState("");
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -102,7 +102,7 @@ export default function DraggableNvelope({
           </Shake>
         </DraxView>
       ))}
-      {leading ? <View className="p-3">{leading}</View> : null}
+      {addNvelopeCard ? <View className="">{addNvelopeCard}</View> : null}
     </View>
   );
 }

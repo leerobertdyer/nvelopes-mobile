@@ -1,4 +1,4 @@
-import Svg, { Path, Rect, Line, Polyline } from "react-native-svg";
+import Svg, { Path, Rect, Line, Polyline, Circle, G } from "react-native-svg";
 
 export type MyIconType =
   | "PAYMENT"
@@ -75,44 +75,15 @@ export default function MyIcon({ type, size = 42, color = "black", strokeWidth =
         <Path d="M73.4 297.4C60.9 309.9 60.9 330.2 73.4 342.7L233.4 502.7C245.9 515.2 266.2 515.2 278.7 502.7C291.2 490.2 291.2 469.9 278.7 457.4L173.3 352L544 352C561.7 352 576 337.7 576 320C576 302.3 561.7 288 544 288L173.3 288L278.7 182.6C291.2 170.1 291.2 149.8 278.7 137.3C266.2 124.8 245.9 124.8 233.4 137.3L73.4 297.3z" />
       </Svg>
     );
-  else if (type === "ADD")
+  else if (type === "ADD" || type === "SUB")
     return (
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 500 500"
-        fill="none"
-        stroke={color}
-        strokeWidth={28}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {/* "$" S-curve */}
-        <Path d="M255 165C255 135 228 120 190 120C152 120 125 138 125 170C125 205 150 218 190 250C230 282 255 295 255 330C255 362 228 380 190 380C152 380 125 365 125 335" />
-        {/* "$" vertical bar */}
-        <Path d="M190 85V415" />
-        {/* smaller "+" */}
-        <Path d="M288 250H376M332 206V294" />
-      </Svg>
-    );
-  else if (type === "SUB")
-    return (
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 500 500"
-        fill="none"
-        stroke={color}
-        strokeWidth={28}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {/* "$" S-curve */}
-        <Path d="M255 165C255 135 228 120 190 120C152 120 125 138 125 170C125 205 150 218 190 250C230 282 255 295 255 330C255 362 228 380 190 380C152 380 125 365 125 335" />
-        {/* "$" vertical bar */}
-        <Path d="M190 85V415" />
-        {/* "-" */}
-        <Path d="M288 250H376" />
+      <Svg key={type} viewBox="0 0 24 24" height={size} width={size}>
+        <G fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M9.5 3h5a1.5 1.5 0 0 1 1.5 1.5a3.5 3.5 0 0 1 -3.5 3.5h-1a3.5 3.5 0 0 1 -3.5 -3.5a1.5 1.5 0 0 1 1.5 -1.5" />
+          <Path d="M12.5 21h-4.5a4 4 0 0 1 -4 -4v-1a8 8 0 0 1 14.935 -3.991" />
+          <Path d="M16 19h6" />
+          {type === "ADD" && <Path d="M19 16v6" />}
+        </G>
       </Svg>
     );
   else if (type === "CHECK")

@@ -18,10 +18,11 @@ import * as Linking from "expo-linking";
 import AcceptInvite from "./src/screens/budgets/AcceptInvites";
 import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 // This is the default configuration
 configureReanimatedLogger({
-  level: ReanimatedLogLevel.warn,
+  level: ReanimatedLogLevel.error,
   strict: false, // Reanimated runs in strict mode by default
 });
 
@@ -131,7 +132,9 @@ function GlobalLayout() {
     >
       <NavigationContainer ref={navigationRef} linking={linking}>
         <ErrorBoundary>
-          <RootStack />
+          <KeyboardProvider>
+            <RootStack />
+          </KeyboardProvider>
         </ErrorBoundary>
         <Toast config={toastConfig} position="top" topOffset={60} />
       </NavigationContainer>

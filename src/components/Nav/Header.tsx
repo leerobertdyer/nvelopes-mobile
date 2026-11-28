@@ -106,7 +106,7 @@ export default function Header({
   return (
     <View className="w-full">
       <BackButton />
-      <View className="flex-row justify-between items-center gap-2 w-screen px-6">
+      <View className="flex-row justify-center items-center gap-2 w-screen px-6">
         <DayCounter />
         <View className="flex-row justify-start items-center gap-[2px]">
           <RemoveCash />

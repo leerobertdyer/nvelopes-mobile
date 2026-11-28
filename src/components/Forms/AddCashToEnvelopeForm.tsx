@@ -12,7 +12,7 @@ interface iAddCashToEnvelopeForm {
   cashAmount: number;
   envelopeToEdit?: Nvelope;
   setCashAmount: (n: number) => void;
-  addCashToEnvelope: () => Promise<void>;
+  addCashToEnvelope: (optionalAmount?: number | undefined) => Promise<void>;
   setIsAddingCashToEnvelope: (b: boolean) => void;
 }
 
@@ -30,38 +30,31 @@ export default function AddCashToEnvelopeForm({
   return (
     <Modal>
       {showLoading && <Loading text={loadingText} />}
-      <ScrollView
-        className="w-full h-full bg-my-white-light"
-        contentContainerClassName="items-center justify-center min-h-full"
-      >
-        <View
-          className={`${totalSpendingBudget - cashAmount < 0 ? "bg-my-red-dark" : "bg-my-green-dark "} h-fit w-full  p-4`}
-        >
-          <MyText className="text-my-white-base mb-2 text-center">
-            Available Budget: ${totalSpendingBudget.toFixed(2)}
-          </MyText>
+      <ScrollView className="w-full h-full bg-my-white-light" contentContainerClassName="items-center justify-center min-h-full">
+        <View className={`${totalSpendingBudget - cashAmount < 0 ? "bg-my-red-dark" : "bg-my-green-dark "} h-fit w-full  p-4`}>
+          <MyText className="text-my-white-base mb-2 text-center">Available Budget: ${totalSpendingBudget.toFixed(2)}</MyText>
           {cashAmount > 0 && (
             <MyText className="text-my-white-base mb-2 text-center">
               Remainder: ${(totalSpendingBudget - cashAmount).toFixed(2)}
             </MyText>
           )}
-          <MyText className="p-2 text-my-white-light text-center">
-            Add cash to
-          </MyText>
-          <MyText className="text-my-white-dark text-center mb-4">
-            {envelopeToEdit?.name}
-          </MyText>
-          <MoneyInput
-            id="add-cash-amount"
-            label=""
-            value={cashAmount}
-            onChange={setCashAmount}
-            placeholder="Amount"
-          />
+          <MyText className="p-2 text-my-white-light text-center">Add cash to</MyText>
+          <MyText className="text-my-white-dark text-center mb-4">{envelopeToEdit?.name}</MyText>
+          <MoneyInput id="add-cash-amount" label="" value={cashAmount} onChange={setCashAmount} placeholder="Amount" />
           <View className="w-full items-center gap-2 mt-4">
-            <Btn text="Add" onPress={addCashToEnvelope} color="gold" />
+            {cashAmount > 0 && <Btn text={`Add ${cashAmount}`} onPress={addCashToEnvelope} color="gold" />}
             <Btn
-              onPress={() => setIsAddingCashToEnvelope(false)}
+              text={`Add all $${totalSpendingBudget}`}
+              onPress={() => {
+                addCashToEnvelope(totalSpendingBudget);
+              }}
+              color="blue"
+            />
+            <Btn
+              onPress={() => {
+                setCashAmount(0);
+                setIsAddingCashToEnvelope(false)
+              }}
               color={totalSpendingBudget - cashAmount < 0 ? "green" : "red"}
               text="Go Back"
             />
