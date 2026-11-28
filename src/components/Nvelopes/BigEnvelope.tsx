@@ -1,15 +1,11 @@
-import Entypo from "@expo/vector-icons/Entypo";
-import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
-import { Modal, Pressable, View } from "react-native";
+import { Modal, View } from "react-native";
 import Btn from "../Buttons/Btn";
 import { Nvelope, NvelopesTransaction } from "../../types";
-import EvilIcons from "@expo/vector-icons/EvilIcons";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { MyText } from "../MyText";
 import { useEffect, useState } from "react";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import { getTransactions } from "../../firebase/budgets";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import Transactions from "../Transactions/Transactions";
 import MoneyInput from "../Payments/MoneyInput";
 import { createTransactionId } from "../../util/util";
@@ -22,6 +18,8 @@ import NvelopeActionBtns from "../Buttons/NvelopeActionBtns";
 import Loading from "../Loading";
 import { KeyboardStickyView, useKeyboardState, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { Keyboard } from "react-native";
+import GiveAndTake from "../Payments/GiveAndTake";
 
 interface IBigEnvelope {
   handleBack: () => void;
@@ -29,12 +27,11 @@ interface IBigEnvelope {
   resetState: () => void;
   handleSetShowSpendingPage: (envelope: Nvelope) => void;
   handleSetupEdit: (envelope: Nvelope) => void;
-  setUpShowGiveAndTake: (envelope: Nvelope) => void;
   handleDeleteEnvelope: (id: string) => void;
   handleAddCashToEnvelope: (envelope: Nvelope) => void;
 }
 
-export default function BigEnvelope({ handleBack, envelope, setUpShowGiveAndTake, handleAddCashToEnvelope }: IBigEnvelope) {
+export default function BigEnvelope({ handleBack, envelope, handleAddCashToEnvelope }: IBigEnvelope) {
   const { activeBudgetId } = useBudget();
   const { envelopes, setEnvelopes } = useDatabase();
 
@@ -44,6 +41,7 @@ export default function BigEnvelope({ handleBack, envelope, setUpShowGiveAndTake
   const [showTransactions, setShowTransactions] = useState(false);
   const [amount, setAmount] = useState(0);
   const [isSpending, setIsSpending] = useState(false);
+  const [showGiveAndTake, setShowGiveAndTake] = useState(false);
 
   const { progress } = useReanimatedKeyboardAnimation();
   const isKeyboardVisible = useKeyboardState((s) => s.isVisible);
@@ -60,10 +58,14 @@ export default function BigEnvelope({ handleBack, envelope, setUpShowGiveAndTake
     getEnvelopeTransactions();
   }, [activeBudgetId, envelope.id]);
 
+  useEffect(() => {
+    console.log(showGiveAndTake);
+  }, [showGiveAndTake]);
   const envelopeRemainder = envelope.total - envelope.spent;
 
   async function handleSpend(spendAll?: boolean) {
     const amountToSpend = spendAll ? envelopeRemainder : amount;
+    console.log({ spendAll, amountToSpend });
     if ((!spendAll && amount <= 0) || !user) return;
 
     if (envelope.spent + amountToSpend > envelope.total) {
@@ -105,7 +107,14 @@ export default function BigEnvelope({ handleBack, envelope, setUpShowGiveAndTake
     handleBack?.();
   }
 
+  function handleSetupGiveAndTake() {
+    console.log("SHYYY");
+    setShowGiveAndTake(true);
+  }
+
   if (isSpending) return <Loading text={`Spending from ${envelope.name}...`} />;
+
+  if (showGiveAndTake) return <GiveAndTake envelope={envelope} handleBack={() => setShowGiveAndTake(false)} />;
 
   if (showTransactions)
     return (
@@ -123,13 +132,10 @@ export default function BigEnvelope({ handleBack, envelope, setUpShowGiveAndTake
   return (
     <Modal>
       <View className="bg-my-white-light">
-        <View className="h-full w-full justify-around items-center py-12 gap-8">
+        <View className="h-full w-full justify-start items-center py-12 gap-8">
           <View className="w-full items-center mt-[4rem] pt-6 gap-2 border-t-[1rem] border-white bg-my-white-dark/70">
             <FontAwesome name="envelope-open" size={50} color="#FFF" />
             <MyText className="text-my-black-dark text-center text-3xl">{envelope.name}</MyText>
-            <Pressable className="mb-2" disabled={transactions.length < 1} onPress={() => setShowTransactions(true)}>
-              <MyText className="text-center text-my-blue-dark underline">Show Transactions</MyText>
-            </Pressable>
             <View className="items-center gap-2 w-full justify-around flex-row bg-white">
               <View className="w-[10rem] justify-start gap-2 flex-row itmes-center">
                 <MyText className="text-my-black-light">Current: </MyText>
@@ -146,7 +152,7 @@ export default function BigEnvelope({ handleBack, envelope, setUpShowGiveAndTake
             </View>
           </View>
           <View className="w-[24rem] items-center justify-center gap-2 bg-my-blue-dark/80 p-8 rounded-md mb-4">
-          <MyText className="text-my-black-base">Amount To Spend/Move/Add</MyText>
+            <MyText className="text-my-black-base">Amount To Spend/Move/Add</MyText>
             <MoneyInput w="w-[65%]" value={amount} onChange={(n) => setAmount(n)} />
           </View>
           <View className="w-full">
@@ -159,25 +165,30 @@ export default function BigEnvelope({ handleBack, envelope, setUpShowGiveAndTake
             >
               <View className="gap-2">
                 <Btn onPress={() => handleSpend(true)} color="gold" text="Spend All" />
+                <Btn onPress={() => setShowTransactions(true)} color="blue" text="Show Transactions" />
                 <Btn onPress={handleBack} color="red" text="Go Back" />
               </View>
             </Animated.View>
-            <Animated.View
-              style={fadeStyle}
-              pointerEvents={isKeyboardVisible ? "auto" : "none"}
-              accessibilityElementsHidden={!isKeyboardVisible}
-              importantForAccessibility={isKeyboardVisible ? "auto" : "no-hide-descendants"}
-            >
-              <KeyboardStickyView offset={{ closed: 0, opened: 60 }}>
+            <KeyboardStickyView offset={{ closed: 0, opened: 60 }}>
+              <Animated.View
+                style={fadeStyle}
+                pointerEvents={isKeyboardVisible ? "auto" : "none"}
+                accessibilityElementsHidden={!isKeyboardVisible}
+                importantForAccessibility={isKeyboardVisible ? "auto" : "no-hide-descendants"}
+              >
                 <NvelopeActionBtns
                   n={envelope}
-                  onTake={() => setUpShowGiveAndTake(envelope)}
+                  amount={amount}
+                  onTake={() => {
+                    console.log("onTake fired");
+                    handleSetupGiveAndTake();
+                  }}
                   onAdd={() => handleAddCashToEnvelope(envelope)}
                   onSpend={() => handleSpend(false)}
-                  onSpendAll={() => handleSpend(true)}
+                  onClose={() => Keyboard.dismiss}
                 />
-              </KeyboardStickyView>
-            </Animated.View>
+              </Animated.View>
+            </KeyboardStickyView>
           </View>
         </View>
       </View>

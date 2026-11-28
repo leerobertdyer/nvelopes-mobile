@@ -104,7 +104,7 @@ export default function Header({
   }
 
   return (
-    <View className="w-full">
+    <View className="w-full mb-2">
       <BackButton />
       <View className="flex-row justify-center items-center gap-2 w-screen px-6">
         <DayCounter />

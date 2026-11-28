@@ -146,10 +146,8 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
     if (newPayment.type === "DEBT") {
       updatedPayments = [...payments, { ...newPayment, originalTotal: newPayment.total }];
     } else {
-      console.log("NOT DEBT");
       updatedPayments = [...payments, newPayment];
     }
-    console.log("Updated payments: ", updatedPayments);
     setPayments(updatedPayments);
     await editPayments(updatedPayments, activeBudgetId);
     Toast.show({ type: "success", text1: "Payment added" });

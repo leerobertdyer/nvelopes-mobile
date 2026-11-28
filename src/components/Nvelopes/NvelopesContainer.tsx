@@ -10,13 +10,11 @@ import { useState } from "react";
 import { Nvelope } from "../../types";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { useBudget } from "../../context/BudgetContext/useBudget";
-import { addTransaction, editDatabaseWithTransaction, editEnvelopes, editTotalSpendingBudget } from "../../firebase/editData";
+import { editEnvelopes } from "../../firebase/editData";
 import { Pressable, View } from "react-native";
 import GiveAndTake from "../Payments/GiveAndTake";
 import BigEnvelope from "./BigEnvelope";
-import firestore from "@react-native-firebase/firestore";
 import { useAuth } from "../../context/AuthContext/useAuth";
-import { createTransactionId } from "../../util/util";
 import DraggableNvelope from "./DraggableNvelope";
 import Loading from "../Loading";
 import { MyText } from "../MyText";
@@ -57,78 +55,6 @@ export default function Nvelopes({
     resetState();
   }
 
-  async function takeBalanceFromEnvelope(amount?: number) {
-    if (!envelopeToEdit || !user) return;
-    setLoadingText("Taking...");
-    let remainingBalancePlusTotal;
-    if (amount) {
-      envelopeToEdit.total -= amount;
-      remainingBalancePlusTotal = totalSpendingBudget + amount;
-    } else {
-      remainingBalancePlusTotal = totalSpendingBudget + (envelopeToEdit.total - envelopeToEdit.spent);
-      envelopeToEdit.total = envelopeToEdit.spent;
-    }
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "TAKE",
-        description: `Put $${amount} from ${envelopeToEdit.name} back into available funds`,
-        nvelopeOrPaymentId: envelopeToEdit.id,
-        createdAt: firestore.Timestamp.now(),
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId!,
-      func: () => editEnvelope(envelopeToEdit),
-    });
-    await editTotalSpendingBudget(remainingBalancePlusTotal, activeBudgetId!);
-    setTotalSpendingBudget(remainingBalancePlusTotal);
-    setLoadingText("");
-    handleBack();
-  }
-
-  async function takeAndGive(envelope: Nvelope, amount: number) {
-    if (!envelope || !envelopeToEdit || !user) return;
-
-    envelope.total += amount;
-    envelopeToEdit.total -= amount;
-    const newEnvelopes = [...envelopes];
-    const envelopeIndex = newEnvelopes.findIndex((e) => e.id === envelope.id);
-    newEnvelopes[envelopeIndex] = envelope;
-    const envelopeToEditIndex = newEnvelopes.findIndex((e) => e.id === envelopeToEdit.id);
-    newEnvelopes[envelopeToEditIndex] = envelopeToEdit;
-
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "TAKE",
-        description: `${user.email ?? user.uid} took $${amount} from "${envelopeToEdit.name}" and put it in "${envelope.name}"`,
-        nvelopeOrPaymentId: envelope.id,
-        createdAt: firestore.Timestamp.now(),
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId!,
-      func: () => editEnvelopes(newEnvelopes, activeBudgetId!),
-    });
-    await addTransaction(
-      {
-        id: createTransactionId(user),
-        type: "GIVE",
-        description: `Gave $${amount} to ${envelope.name} from ${envelopeToEdit.name}.`,
-        nvelopeOrPaymentId: envelopeToEdit.id,
-        createdAt: firestore.Timestamp.now(),
-        createdBy: user.email ?? user.uid,
-      },
-      activeBudgetId!,
-    );
-    setEnvelopes(newEnvelopes);
-    handleBack();
-  }
-
-  function setUpShowGiveAndTake(envelope: Nvelope) {
-    setShowGiveAndTake(true);
-    setEnvelopeToEdit(envelope);
-  }
-
   function handleSelectListEnvelope(envelope: Nvelope) {
     setIsEnvelopeSelected(true);
     setEnvelopeToEdit(envelope);
@@ -166,8 +92,6 @@ export default function Nvelopes({
       <GiveAndTake
         envelope={envelopeToEdit}
         handleBack={handleBack}
-        takeAndGive={takeAndGive}
-        takeFromEnvelope={takeBalanceFromEnvelope}
       />
     );
   }
@@ -181,7 +105,6 @@ export default function Nvelopes({
         resetState={resetState}
         handleSetShowSpendingPage={handleSetShowSpendingPage}
         handleSetupEdit={handleSetupEdit}
-        setUpShowGiveAndTake={setUpShowGiveAndTake}
         handleDeleteEnvelope={handleDeleteEnvelope}
       />
     );
