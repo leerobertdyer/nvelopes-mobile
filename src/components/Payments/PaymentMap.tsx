@@ -4,11 +4,10 @@ import { Pressable, ScrollView, View } from "react-native";
 import { Payment } from "../../types";
 import { deriveIsPaid, getEffectivePaymentAmount, getNextPayDate } from "../../util/util";
 import { MyText } from "../MyText";
-import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import TinyTransaction from "../Transactions/TinyTransaction";
 import { useTransactions } from "../../context/TransactionContext/useTransactions";
-import Entypo from "@expo/vector-icons/Entypo";
+import MyIcon from "../MyIcon";
 
 interface PaymentMapProps {
   handleUpdatePaid: (payment: Payment) => void;
@@ -38,8 +37,30 @@ export default function PaymentMap({ handleEditBill, handleUpdatePaid, paymentsT
     setAllMonthlyPayments(filtered);
   }, [payments]);
 
+  function MarkPaidOrUnpaid({ p }: { p: Payment }) {
+    return (
+      <Pressable
+        className="items-center justify-center h-12 p-2"
+        onPress={(e) => {
+          e.stopPropagation();
+          handleUpdatePaid(p);
+        }}
+      >
+        {deriveIsPaid(p) ? (
+          <MyIcon type="PAID" color={"black"} fill={"green"} size={30} strokeWidth={0.25} />
+        ) : (
+          <MyIcon type="UNPAID" color={"black"} fill={""} size={30} strokeWidth={0.25} />
+        )}
+      </Pressable>
+    );
+  }
+
+  function handleDeleteBill(p: Payment) {
+    
+  }
+
   function RenderPayment({ p, hidePayments }: { p: Payment; hidePayments?: boolean }) {
-    const isSplitPayment = p.id.includes("-SPLIT-") || p.type === "BILL" && p.recurring === true;
+    const isSplitPayment = p.id.includes("-SPLIT-") || (p.type === "BILL" && p.recurring === true);
     const typeColor =
       p.type === "BILL"
         ? "bg-my-red-dark text-my-white-light"
@@ -51,46 +72,25 @@ export default function PaymentMap({ handleEditBill, handleUpdatePaid, paymentsT
       <Pressable
         key={p.id}
         onPress={() => handleEditBill(p)}
-        className={`flex-row py-2  justify-center items-center w-full border-b-[2px] border-black
+        className={`flex-row p-2 justify-center items-center w-full border-b-[2px] border-black
           ${deriveIsPaid(p) && !hidePayments ? "bg-my-white-dark/20" : "bg-my-white-dark/50"} ${hidePayments && "rounded-md"}`}
       >
         <View className="justify-center items-center w-full flex-row rounded-sm gap-2 ">
-          {!hidePayments && (
-            <Pressable
-              className="items-center justify-center flex-1 h-12 p-2"
-              onPress={(e) => {
-                e.stopPropagation();
-                handleUpdatePaid(p);
-              }}
-            >
-              {deriveIsPaid(p) ? (
-                <View className="w-full h-[2rem] justify-center items-center">
-                  <FontAwesome name="check-circle" color={"#076346"} size={18} />
-                </View>
-              ) : (
-                <View className="w-full h-[2rem] justify-center items-center">
-                  <Entypo name="circle" color={"#076346"} size={18} />
-                </View>
-              )}
-            </Pressable>
-          )}
-
           <View
-            className="w-10 h-10 mr-2 rounded-md bg-my-white-light border border-my-black-light"
+            className="w-[3.1rem] h-[3.25rem] mr-2 rounded-md bg-my-white-light border border-my-black-light"
             style={hidePayments && { marginLeft: 10 }}
           >
             <View className="h-2 bg-my-red-base" />
             <View className="flex-1 items-center justify-center">
               <MyText className="text-sm font-bold">{format(p.dueDate.toDate(), "do")}</MyText>
             </View>
-          </View>
-
-          <View className="flex-row items-center justify-start text-xs flex-[5] gap-4 px-2">
             <MyText
-              className={`text-[10px] px-2 rounded w-[3rem] text-center ${isSplitPayment ? "bg-my-green-dark text-my-white-light" : typeColor}`}
+              className={`text-[10px] px-2 w-[3rem] text-center ${isSplitPayment ? "bg-my-green-dark text-my-white-light" : typeColor}`}
             >
               {isSplitPayment ? "SPLIT" : p.type?.toUpperCase()}
             </MyText>
+          </View>
+          <View className="flex-row items-center justify-start text-xs flex-[5] gap-4 px-2">
             <MyText numberOfLines={1} className={`max-w-[9rem] text-sm ${deriveIsPaid(p) && "text-my-black-light"}`}>
               {p.name}
             </MyText>
@@ -111,6 +111,8 @@ export default function PaymentMap({ handleEditBill, handleUpdatePaid, paymentsT
               </MyText>
             </View>
           )}
+            {!hidePayments && <MarkPaidOrUnpaid p={p} />}
+
         </View>
       </Pressable>
     );

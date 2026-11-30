@@ -11,7 +11,9 @@ export type MyIconType =
   | "BACK"
   | "ADD"
   | "SUB"
-  | "CHECK"
+  | "PAID"
+  | "UNPAID"
+  | "ELLIPSIS"
   | "X";
 
 interface IMyIcon {
@@ -19,8 +21,9 @@ interface IMyIcon {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  fill?: string;
 }
-export default function MyIcon({ type, size = 42, color = "black", strokeWidth = 2 }: IMyIcon) {
+export default function MyIcon({ type, size = 42, color = "black", strokeWidth = 2, fill = "black" }: IMyIcon) {
   function getMeta() {
     switch (type) {
       case "PAYMENT":
@@ -57,14 +60,13 @@ export default function MyIcon({ type, size = 42, color = "black", strokeWidth =
         return {
           path: "M432 96h-96V72a40 40 0 0 0-40-40h-80a40 40 0 0 0-40 40v24H80a16 16 0 0 0 0 32h17l19 304.92c1.42 26.85 22 47.08 48 47.08h184c26.13 0 46.3-19.78 48-47l19-305h17a16 16 0 0 0 0-32zM192.57 416H192a16 16 0 0 1-16-15.43l-8-224a16 16 0 1 1 32-1.14l8 224A16 16 0 0 1 192.57 416zM272 400a16 16 0 0 1-32 0V176a16 16 0 0 1 32 0zm32-304h-96V72a7.91 7.91 0 0 1 8-8h80a7.91 7.91 0 0 1 8 8zm32 304.57A16 16 0 0 1 320 416h-.58A16 16 0 0 1 304 399.43l8-224a16 16 0 1 1 32 1.14z",
           box: "0 0 512 512",
-          fill: "#FFF",
         };
     }
   }
   const meta = getMeta();
   if (type === "EDIT")
     return (
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth}>
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth={strokeWidth}>
         <Path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
         <Path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
       </Svg>
@@ -88,13 +90,24 @@ export default function MyIcon({ type, size = 42, color = "black", strokeWidth =
         ></Path>
       </Svg>
     );
-  else if (type === "CHECK")
+  else if (type === "PAID" || type === "UNPAID")
     return (
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth}>
-        <Polyline points="20 6 9 17 4 12" />
+      <Svg stroke={color} fill={fill} strokeWidth={strokeWidth} viewBox="0 0 24 24" height={size} width={size}>
+        <Path stroke="none" fill="none" d="M0 0h24v24H0z"></Path>
+        {type === "PAID" ? (
+          <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m.88 15.76V19h-1.75v-1.29c-.74-.18-2.39-.77-3.02-2.96l1.65-.67c.06.22.58 2.09 2.4 2.09.93 0 1.98-.48 1.98-1.61 0-.96-.7-1.46-2.28-2.03-1.1-.39-3.35-1.03-3.35-3.31 0-.1.01-2.4 2.62-2.96V5h1.75v1.24c1.84.32 2.51 1.79 2.66 2.23l-1.58.67c-.11-.35-.59-1.34-1.9-1.34-.7 0-1.81.37-1.81 1.39 0 .95.86 1.31 2.64 1.9 2.4.83 3.01 2.05 3.01 3.45 0 2.63-2.5 3.13-3.02 3.22" />
+        ) : (
+          <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8" />
+        )}
       </Svg>
     );
-  else if (type === "X")
+  else if (type === "ELLIPSIS") {
+    return (
+      <Svg stroke={color} fill={fill} strokeWidth={strokeWidth} viewBox="0 0 512 512" height={size} width={size}>
+        <Path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8 0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8 0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"></Path>
+      </Svg>
+    );
+  } else if (type === "X")
     return (
       <Svg width={size} height={size} viewBox="0 0 256 256" stroke={color} strokeWidth={strokeWidth}>
         <Path d="M202.82861,197.17188a3.99991,3.99991,0,1,1-5.65722,5.65624L128,133.65723,58.82861,202.82812a3.99991,3.99991,0,0,1-5.65722-5.65624L122.343,128,53.17139,58.82812a3.99991,3.99991,0,0,1,5.65722-5.65624L128,122.34277l69.17139-69.17089a3.99991,3.99991,0,0,1,5.65722,5.65624L133.657,128Z" />
@@ -102,7 +115,7 @@ export default function MyIcon({ type, size = 42, color = "black", strokeWidth =
     );
 
   return (
-    <Svg width={size} height={size} viewBox={meta!.box} fill="none" stroke={color} strokeWidth={strokeWidth}>
+    <Svg width={size} height={size} viewBox={meta!.box} fill={fill} stroke={color} strokeWidth={strokeWidth}>
       <Path d={meta!.path} fill={meta!.fill} />
     </Svg>
   );

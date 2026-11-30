@@ -13,6 +13,7 @@ import { DateData } from "react-native-calendars";
 import DeleteBudgetModal from "./DeleteBudgetModal";
 import BudgetDetails from "./BudgetDetails";
 import BudgetSelector from "./BudgetSelector";
+import BackButton from "../../components/Nav/BackButton";
 
 export default function BudgetSettings({ handleClose }: { handleClose: () => void }) {
   const { activeBudgetId, setActiveBudgetId, refetchBudgets, budgets } = useBudget();
@@ -115,8 +116,8 @@ export default function BudgetSettings({ handleClose }: { handleClose: () => voi
       <View className="gap-2 mb-4">
         <Btn text="New Budget" h="h-[3rem]" color="green" onPress={() => setShowCreateBudgetModal(true)} />
         <Btn text="Switch Budgets" h="h-[3rem]" color="gold" onPress={() => setShowBudgetSelector(true)} />
-        <Btn text="Back" h="h-[3rem]" color="red" onPress={() => handleClose()} />
       </View>
+      <BackButton bottom={10} onBack={() => handleClose()} />
     </View>
   );
 }

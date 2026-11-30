@@ -41,24 +41,24 @@ export default function AddCashToEnvelopeForm({
           <MyText className="p-2 text-my-white-light text-center">Add cash to</MyText>
           <MyText className="text-my-white-dark text-center mb-4">{envelopeToEdit?.name}</MyText>
           <MoneyInput id="add-cash-amount" label="" value={cashAmount} onChange={setCashAmount} placeholder="Amount" />
-          <View className="w-full items-center gap-2 mt-4">
-            {cashAmount > 0 && <Btn text={`Add ${cashAmount}`} onPress={addCashToEnvelope} color="gold" />}
-            <Btn
-              text={`Add all $${totalSpendingBudget}`}
-              onPress={() => {
-                addCashToEnvelope(totalSpendingBudget);
-              }}
-              color="blue"
-            />
-            <Btn
-              onPress={() => {
-                setCashAmount(0);
-                setIsAddingCashToEnvelope(false)
-              }}
-              color={totalSpendingBudget - cashAmount < 0 ? "green" : "red"}
-              text="Go Back"
-            />
-          </View>
+        </View>
+        <View className="w-full items-center gap-2 mt-4">
+          {cashAmount > 0 && <Btn text={`Add ${cashAmount}`} onPress={addCashToEnvelope} color="green" />}
+          <Btn
+            text={`Add all $${totalSpendingBudget.toFixed(2)}`}
+            onPress={() => {
+              addCashToEnvelope(totalSpendingBudget);
+            }}
+            color="gold"
+          />
+          <Btn
+            onPress={() => {
+              setCashAmount(0);
+              setIsAddingCashToEnvelope(false);
+            }}
+            color="red"
+            text="Go Back"
+          />
         </View>
       </ScrollView>
     </Modal>

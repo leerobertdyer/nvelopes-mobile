@@ -573,12 +573,8 @@ export default function MainView() {
     Toast.show({ type: "success", text1: spending ? "Cash removed from budget" : "Cash added to budget" });
   }
 
-  function handleAddCashToEnvelope(envelope: Nvelope) {
-    setIsAddingCashToEnvelope(true);
-    setEnvelopeToEdit(envelope);
-  }
-
   async function addCashToEnvelope(optionalAmount: number | undefined) {
+    console.log("HEHEHEHEHEHEHE: ", optionalAmount, envelopeToEdit);
     const n = envelopes.find((e) => e.id === envelopeToEdit?.id);
     if (!n || (cashAmount <= 0 && !optionalAmount) || !user) return;
     setLoadingText("Filling Nvelope...");
@@ -602,6 +598,11 @@ export default function MainView() {
     setEnvelopes(newEnvelopes);
     Toast.show({ type: "success", text1: `${amountToUse} added to ${n.name}` });
     resetState();
+  }
+
+  function handleAddCashToEnvelope(envelope: Nvelope) {
+    setIsAddingCashToEnvelope(true);
+    setEnvelopeToEdit(envelope);
   }
 
   if (showBudgetSettings) return <BudgetSettings handleClose={() => setShowBudgetSettings(false)} />;
@@ -791,7 +792,7 @@ export default function MainView() {
       <View className="w-full text-center items-center flex-1 bg-my-white-light">
         {showLoading && <Loading text={loadingText} />}
         <DraxProvider>
-          <ScrollView keyboardShouldPersistTaps="handled" className="w-full h-full" contentContainerClassName="items-center">
+          <ScrollView className="w-full h-full" contentContainerClassName="items-center">
             <Header
               handleAddCash={() => setIsAddingCash(true)}
               handleSpendCash={() => setIsSpendingCash(true)}
@@ -815,13 +816,13 @@ export default function MainView() {
 
             {content === "NVELOPES" ? (
               <NvelopesContainer
+                editEnvelope={editEnvelopeAndBudget}
+                handleAddCashToEnvelope={handleAddCashToEnvelope}
                 resetState={resetState}
                 handleSetupNewEnvelope={handleSetupNewEnvelope}
                 handleSetupEdit={handleSetupEdit}
-                editEnvelope={editEnvelopeAndBudget}
                 handleSetShowSpendingPage={handleSetShowSpendingPage}
                 handleDeleteEnvelope={handleSetupDelete}
-                handleAddCashToEnvelope={handleAddCashToEnvelope}
               />
             ) : content === "BILLS" ? (
               <PaymentMap

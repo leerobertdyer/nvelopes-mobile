@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Nvelope } from "../../types";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { useBudget } from "../../context/BudgetContext/useBudget";
-import { editEnvelopes } from "../../firebase/editData";
+import { addTransaction, editDatabaseWithTransaction, editEnvelopes, editTotalSpendingBudget } from "../../firebase/editData";
 import { Pressable, View } from "react-native";
 import GiveAndTake from "../Payments/GiveAndTake";
 import BigEnvelope from "./BigEnvelope";
@@ -19,25 +19,28 @@ import DraggableNvelope from "./DraggableNvelope";
 import Loading from "../Loading";
 import { MyText } from "../MyText";
 import MyIcon from "../MyIcon";
+import { createTransactionId } from "../../util/util";
+import firestore from "@react-native-firebase/firestore";
+const { Timestamp } = firestore;
 
 interface NvelopeProps {
   resetState: () => void;
   handleSetupEdit: (envelope: Nvelope) => void;
-  editEnvelope: (envelope: Nvelope) => Promise<void>;
   handleSetShowSpendingPage: (envelope: Nvelope) => void;
   handleDeleteEnvelope: (id?: string) => void;
-  handleAddCashToEnvelope: (envelope: Nvelope) => void;
   handleSetupNewEnvelope: () => void;
+  handleAddCashToEnvelope: (envelope: Nvelope) => void;
+  editEnvelope: (envelope: Nvelope) => Promise<void>;
 }
 
 export default function Nvelopes({
   resetState,
   handleSetupEdit,
-  editEnvelope,
   handleSetShowSpendingPage,
   handleDeleteEnvelope,
-  handleAddCashToEnvelope,
   handleSetupNewEnvelope,
+  handleAddCashToEnvelope,
+  editEnvelope,
 }: NvelopeProps) {
   const { totalSpendingBudget, setTotalSpendingBudget, envelopes, setEnvelopes } = useDatabase();
   const { activeBudgetId } = useBudget();
@@ -47,6 +50,71 @@ export default function Nvelopes({
   const [envelopeToEdit, setEnvelopeToEdit] = useState<Nvelope | null>(null);
   const [isEnvelopeSelected, setIsEnvelopeSelected] = useState(false);
   const [loadingText, setLoadingText] = useState("");
+
+  async function takeBalanceFromEnvelope(amount?: number) {
+    if (!envelopeToEdit || !user || !activeBudgetId) return;
+    setLoadingText("Taking...");
+    let remainingBalancePlusTotal;
+    if (amount) {
+      envelopeToEdit.total -= amount;
+      remainingBalancePlusTotal = totalSpendingBudget + amount;
+    } else {
+      remainingBalancePlusTotal = totalSpendingBudget + (envelopeToEdit.total - envelopeToEdit.spent);
+      envelopeToEdit.total = envelopeToEdit.spent;
+    }
+    await editDatabaseWithTransaction({
+      t: {
+        id: createTransactionId(user),
+        type: "TAKE",
+        description: `Put $${amount} from ${envelopeToEdit.name} back into available funds`,
+        nvelopeOrPaymentId: envelopeToEdit.id,
+        createdAt: Timestamp.now(),
+        createdBy: user.email ?? user.uid,
+      },
+      budgetId: activeBudgetId,
+      func: () => editEnvelope(envelopeToEdit),
+    });
+    await editTotalSpendingBudget(remainingBalancePlusTotal, activeBudgetId);
+    setTotalSpendingBudget(remainingBalancePlusTotal);
+    setLoadingText("");
+    handleBack();
+  }
+
+  async function takeAndGive(envelope: Nvelope, amount: number) {
+    if (!envelope || !envelopeToEdit || !user || !activeBudgetId) return;
+    envelope.total += amount;
+    envelopeToEdit.total -= amount;
+    const newEnvelopes = [...envelopes];
+    const envelopeIndex = newEnvelopes.findIndex((e) => e.id === envelope.id);
+    newEnvelopes[envelopeIndex] = envelope;
+    const envelopeToEditIndex = newEnvelopes.findIndex((e) => e.id === envelopeToEdit.id);
+    newEnvelopes[envelopeToEditIndex] = envelopeToEdit;
+    await editDatabaseWithTransaction({
+      t: {
+        id: createTransactionId(user),
+        type: "TAKE",
+        description: `${user.email ?? user.uid} took $${amount} from "${envelopeToEdit.name}" and put it in "${envelope.name}"`,
+        nvelopeOrPaymentId: envelope.id,
+        createdAt: Timestamp.now(),
+        createdBy: user.email ?? user.uid,
+      },
+      budgetId: activeBudgetId,
+      func: () => editEnvelopes(newEnvelopes, activeBudgetId),
+    });
+    await addTransaction(
+      {
+        id: createTransactionId(user),
+        type: "GIVE",
+        description: `Gave $${amount} to ${envelope.name} from ${envelopeToEdit.name}.`,
+        nvelopeOrPaymentId: envelopeToEdit.id,
+        createdAt: Timestamp.now(),
+        createdBy: user.email ?? user.uid,
+      },
+      activeBudgetId,
+    );
+    setEnvelopes(newEnvelopes);
+    handleBack();
+  }
 
   function handleBack() {
     setShowGiveAndTake(false);
@@ -65,6 +133,11 @@ export default function Nvelopes({
     await editEnvelopes(nvelopes, activeBudgetId!);
   }
 
+  function setUpShowGiveAndTake(envelope: Nvelope) {
+    setShowGiveAndTake(true);
+    setEnvelopeToEdit(envelope);
+  }
+
   function NewNvelopeCard() {
     return (
       <Pressable
@@ -77,7 +150,7 @@ export default function Nvelopes({
               <MyText className={`text-my-black-dark text-sm font-medium border-b-2 border-dotted w-full text-center`}>
                 New Nvelope
               </MyText>
-                <MyIcon type="NVELOPE" size={35} strokeWidth={24} />
+              <MyIcon type="NVELOPE" size={35} strokeWidth={24} />
             </View>
           </View>
         </View>
@@ -86,20 +159,21 @@ export default function Nvelopes({
   }
 
   if (loadingText) return <Loading text={loadingText} />;
-
-  if (showGiveAndTake && envelopeToEdit) {
+  if (showGiveAndTake && envelopeToEdit)
     return (
       <GiveAndTake
-        envelope={envelopeToEdit}
         handleBack={handleBack}
+        envelope={envelopeToEdit}
+        takeFromEnvelope={takeBalanceFromEnvelope}
+        takeAndGive={takeAndGive}
       />
     );
-  }
 
   if (isEnvelopeSelected) {
     return (
       <BigEnvelope
         handleAddCashToEnvelope={handleAddCashToEnvelope}
+        setUpShowGiveAndTake={setUpShowGiveAndTake}
         handleBack={() => setIsEnvelopeSelected(false)}
         envelope={envelopeToEdit!}
         resetState={resetState}
