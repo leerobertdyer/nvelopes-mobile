@@ -45,6 +45,7 @@ import Settings from "../screens/Settings";
 import BudgetSettings from "../screens/budgets/BudgetSettings";
 import SpendCashForm from "./Forms/SpendCashForm";
 import Spacer from "./Spacer";
+import NvelopeActionBtns from "./Buttons/NvelopeActionBtns";
 
 export default function MainView() {
   const { user } = useAuth();
@@ -483,9 +484,7 @@ export default function MainView() {
 
   if (showBudgetWarning) {
     return (
-      <View
-      //   className="items-center gap-2"
-      >
+      <View>
         <Text>You have nothing left in your budget!</Text>
         <Text>Try moving some money from another nvelope</Text>
         <Button title="Go Back" onPress={() => setShowBudgetWarning(false)} color="green" />
@@ -523,6 +522,16 @@ export default function MainView() {
     );
   }
 
+  if (content === "DEBT")
+    return (
+      <View className="h-full">
+        <Debt />
+        <View className="absolute bottom-2 w-full items-center h-fit justify-center">
+          <NvelopeActionBtns n={undefined} onBack={() => setContent("NVELOPES")} />
+        </View>
+      </View>
+    );
+
   return (
     <>
       <View className="w-full text-center items-center flex-1 bg-my-white-light">
@@ -558,8 +567,6 @@ export default function MainView() {
                 handleUpdatePaid={handleUpdatePaid}
                 handleEditBill={handleEditPayment}
               />
-            ) : content === "DEBT" ? (
-              <Debt />
             ) : (
               content === "SETTINGS" && <Settings />
             )}
