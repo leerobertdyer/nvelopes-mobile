@@ -1,169 +1,66 @@
 /**
  * Nvelopes – Main envelope list container on the main view.
- * Renders the envelope section header (Nvelope / Remaining / Total), uses ListEnvelope
- * for each envelope row, and handles give/take between envelopes and opening the
- * selected envelope in BigEnvelope (Views). Parent of ListEnvelope; coordinates
- * drag-and-drop reorder and selection state.
+ * Coordinates drag-and-drop reorder, adding new envelopes, and opening the
+ * selected envelope in BigEnvelope.
  */
 
 import { useState } from "react";
+import { Modal, View } from "react-native";
 import { Nvelope } from "../../types";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { useBudget } from "../../context/BudgetContext/useBudget";
-import { addTransaction, editDatabaseWithTransaction, editEnvelopes, editTotalSpendingBudget } from "../../firebase/editData";
-import { Pressable, View } from "react-native";
-import GiveAndTake from "../Payments/GiveAndTake";
+import { editEnvelopes } from "../../firebase/editData";
 import BigEnvelope from "./BigEnvelope";
-import { useAuth } from "../../context/AuthContext/useAuth";
 import DraggableNvelope from "./DraggableNvelope";
 import Loading from "../Loading";
-import { MyText } from "../MyText";
-import MyIcon from "../MyIcon";
-import { createTransactionId } from "../../util/util";
-import firestore from "@react-native-firebase/firestore";
 import Btn from "../Buttons/Btn";
-const { Timestamp } = firestore;
+import MainEnvelope from "./MainNvelope";
+import { useEnvelopeActions } from "../../hooks/useEnvelopeActions";
 
-interface NvelopeProps {
-  resetState: () => void;
-  handleSetupEdit: (envelope: Nvelope) => void;
-  handleSetShowSpendingPage: (envelope: Nvelope) => void;
-  handleDeleteEnvelope: (id?: string) => void;
-  handleSetupNewEnvelope: () => void;
-  handleAddCashToEnvelope: (envelope: Nvelope) => void;
-  editEnvelope: (envelope: Nvelope) => Promise<void>;
-}
+const emptyEnvelope: Nvelope = {
+  id: "",
+  name: "",
+  total: 0,
+  spent: 0,
+};
 
-export default function Nvelopes({
-  resetState,
-  handleSetupEdit,
-  handleSetShowSpendingPage,
-  handleDeleteEnvelope,
-  handleSetupNewEnvelope,
-  handleAddCashToEnvelope,
-  editEnvelope,
-}: NvelopeProps) {
-  const { totalSpendingBudget, setTotalSpendingBudget, envelopes, setEnvelopes } = useDatabase();
+export default function Nvelopes() {
+  const { envelopes, setEnvelopes } = useDatabase();
   const { activeBudgetId } = useBudget();
-  const { user } = useAuth();
+  const { loadingText, saveNewEnvelope } = useEnvelopeActions();
 
-  const [showGiveAndTake, setShowGiveAndTake] = useState(false);
-  const [envelopeToEdit, setEnvelopeToEdit] = useState<Nvelope | null>(null);
-  const [isEnvelopeSelected, setIsEnvelopeSelected] = useState(false);
-  const [loadingText, setLoadingText] = useState("");
+  const [selectedEnvelopeId, setSelectedEnvelopeId] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
 
-  async function takeBalanceFromEnvelope(amount?: number) {
-    if (!envelopeToEdit || !user || !activeBudgetId) return;
-    setLoadingText("Taking...");
-    let remainingBalancePlusTotal;
-    if (amount) {
-      envelopeToEdit.total -= amount;
-      remainingBalancePlusTotal = totalSpendingBudget + amount;
-    } else {
-      remainingBalancePlusTotal = totalSpendingBudget + (envelopeToEdit.total - envelopeToEdit.spent);
-      envelopeToEdit.total = envelopeToEdit.spent;
-    }
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "TAKE",
-        description: `Put $${amount} from ${envelopeToEdit.name} back into available funds`,
-        nvelopeOrPaymentId: envelopeToEdit.id,
-        createdAt: Timestamp.now(),
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId,
-      func: () => editEnvelope(envelopeToEdit),
-    });
-    await editTotalSpendingBudget(remainingBalancePlusTotal, activeBudgetId);
-    setTotalSpendingBudget(remainingBalancePlusTotal);
-    setLoadingText("");
-    handleBack();
-  }
-
-  async function takeAndGive(envelope: Nvelope, amount: number) {
-    if (!envelope || !envelopeToEdit || !user || !activeBudgetId) return;
-
-    envelope.total += amount;
-    envelopeToEdit.total -= amount;
-    const newEnvelopes = [...envelopes];
-    const envelopeIndex = newEnvelopes.findIndex((e) => e.id === envelope.id);
-    newEnvelopes[envelopeIndex] = envelope;
-    const envelopeToEditIndex = newEnvelopes.findIndex((e) => e.id === envelopeToEdit.id);
-    newEnvelopes[envelopeToEditIndex] = envelopeToEdit;
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "TAKE",
-        description: `${user.email ?? user.uid} took $${amount} from "${envelopeToEdit.name}" and put it in "${envelope.name}"`,
-        nvelopeOrPaymentId: envelope.id,
-        createdAt: Timestamp.now(),
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId,
-      func: () => editEnvelopes(newEnvelopes, activeBudgetId),
-    });
-    await addTransaction(
-      {
-        id: createTransactionId(user),
-        type: "GIVE",
-        description: `Gave $${amount} to ${envelope.name} from ${envelopeToEdit.name}.`,
-        nvelopeOrPaymentId: envelopeToEdit.id,
-        createdAt: Timestamp.now(),
-        createdBy: user.email ?? user.uid,
-      },
-      activeBudgetId,
-    );
-    setEnvelopes(newEnvelopes);
-    handleBack();
-  }
-
-  function handleBack() {
-    setShowGiveAndTake(false);
-    setIsEnvelopeSelected(false);
-    setEnvelopeToEdit(null);
-    resetState();
-  }
-
-  function handleSelectListEnvelope(envelope: Nvelope) {
-    setIsEnvelopeSelected(true);
-    setEnvelopeToEdit(envelope);
-  }
+  const selectedEnvelope = selectedEnvelopeId ? (envelopes.find((e) => e.id === selectedEnvelopeId) ?? null) : null;
 
   async function handleReorderNvelopes(nvelopes: Nvelope[]) {
     setEnvelopes(nvelopes);
     await editEnvelopes(nvelopes, activeBudgetId!);
   }
 
-  function setUpShowGiveAndTake(envelope: Nvelope) {
-    setShowGiveAndTake(true);
-    setEnvelopeToEdit(envelope);
+  async function handleSaveNewEnvelope(n: Nvelope) {
+    const ok = await saveNewEnvelope(n);
+    if (ok) setIsAdding(false);
   }
 
   if (loadingText) return <Loading text={loadingText} />;
-  if (showGiveAndTake && envelopeToEdit)
-    return (
-      <GiveAndTake
-        handleBack={handleBack}
-        envelope={envelopeToEdit}
-        takeFromEnvelope={takeBalanceFromEnvelope}
-        takeAndGive={takeAndGive}
-      />
-    );
 
-  if (isEnvelopeSelected) {
+  if (isAdding) {
     return (
-      <BigEnvelope
-        handleAddCashToEnvelope={handleAddCashToEnvelope}
-        setUpShowGiveAndTake={setUpShowGiveAndTake}
-        handleBack={() => setIsEnvelopeSelected(false)}
-        envelope={envelopeToEdit!}
-        resetState={resetState}
-        handleSetShowSpendingPage={handleSetShowSpendingPage}
-        handleSetupEdit={handleSetupEdit}
-        handleDeleteEnvelope={handleDeleteEnvelope}
-      />
+      <Modal onRequestClose={() => setIsAdding(false)}>
+        <MainEnvelope
+          kind="addEnvelope"
+          envelope={emptyEnvelope}
+          handleSaveEnvelope={handleSaveNewEnvelope}
+          handleBack={() => setIsAdding(false)}
+        />
+      </Modal>
     );
+  }
+
+  if (selectedEnvelope) {
+    return <BigEnvelope envelope={selectedEnvelope} handleBack={() => setSelectedEnvelopeId(null)} />;
   }
 
   return (
@@ -172,10 +69,10 @@ export default function Nvelopes({
         <DraggableNvelope
           onReorder={handleReorderNvelopes}
           envelopes={envelopes}
-          onPress={handleSelectListEnvelope}
+          onPress={(envelope) => setSelectedEnvelopeId(envelope.id)}
         />
       )}
-      <Btn color="blue" text="New Nvelope" h="h-[2.5rem]" onPress={handleSetupNewEnvelope}/>
+      <Btn color="blue" text="New Nvelope" h="h-[2.5rem]" onPress={() => setIsAdding(true)} />
     </View>
   );
 }

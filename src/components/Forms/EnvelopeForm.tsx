@@ -37,7 +37,7 @@ export default function EnvelopeForm(props: IProps) {
 
   return (
     <ScrollView
-      className="w-full h-full"
+      className="w-full h-full bg-my-white-light"
       contentContainerClassName="items-center justify-center min-h-full"
     >
       <View className="w-full bg-my-blue-dark h-fit items-center justify-center p-4 gap-4 m-auto">

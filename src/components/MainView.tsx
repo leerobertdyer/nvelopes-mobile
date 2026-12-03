@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
-import { ViewContent, type Nvelope, type Payment } from "../types";
+import { ViewContent, type Payment } from "../types";
 import {
   addTransaction,
   editDatabaseWithTransaction,
-  editEnvelopes,
   editPayments,
   editSnowballTargetPaymentId,
   editTotalSpendingBudget,
@@ -33,14 +32,12 @@ import PaymentForm from "./Forms/PaymentForm";
 import PaymentMap from "./Payments/PaymentMap";
 import { MyText } from "./MyText";
 import Btn from "./Buttons/Btn";
-import AddCashToEnvelopeForm from "./Forms/AddCashToEnvelopeForm";
 import Header from "./Nav/Header";
 import { navigationRef } from "../../App";
 import Toast from "react-native-toast-message";
 import { applyAmountToTotal, computeUpdatedPayment, getOriginalIdFromVirtualId, togglePaidDates } from "../util/paymentUtils";
 import { SNOWBALL_PAYMENT_ID } from "../constants";
 import NvelopesContainer from "./Nvelopes/NvelopesContainer";
-import MainEnvelope from "./Nvelopes/MainNvelope";
 import { DraxProvider } from "react-native-drax";
 import ContentSelector from "./ContentSelector";
 import Debt from "../screens/Debt";
@@ -70,18 +67,13 @@ export default function MainView() {
   const [showPaymentInputs, setShowPaymentInputs] = useState(false);
   const [showDeletePayment, setShowDeletePayment] = useState(false);
 
-  const [envelopeToEdit, setEnvelopeToEdit] = useState<Nvelope | undefined>();
-  const [isEditingEnvelope, setIsEditingEnvelope] = useState(false);
-  const [isAdding, setIsAdding] = useState(false);
   const [isAddingCash, setIsAddingCash] = useState(false);
   const [isSpendingCash, setIsSpendingCash] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [showBudgetWarning, setShowBudgetWarning] = useState(false);
   const [cashName, setCashName] = useState("");
   const [cashAmount, setCashAmount] = useState(0);
   const [loadingText, setLoadingText] = useState("");
   const [showLoading, setShowLoading] = useState(false);
-  const [isAddingCashToEnvelope, setIsAddingCashToEnvelope] = useState(false);
   const [showClearEnvelopes, setShowClearNvelopes] = useState(false);
   const [dismissedDuePayments, setDismissedDuePayments] = useState<Set<string>>(new Set());
   const [showBudgetSettings, setShowBudgetSettings] = useState(false);
@@ -349,184 +341,13 @@ export default function MainView() {
     return updatedPayment;
   }
 
-  const emptyEnvelope = {
-    id: "",
-    name: "",
-    total: 0,
-    spent: 0,
-    oneTime: false,
-  };
-
-  async function saveNewEnvelope(n: Nvelope) {
-    if (!n.name.trim() || !user) return;
-    setLoadingText("Adding New Nvelope...");
-    setShowLoading(true);
-    setIsAdding(false);
-    const newEnvelopes = [...envelopes];
-    newEnvelopes.push({
-      id: n.id,
-      name: n.name,
-      total: n.total,
-      spent: n.spent || 0,
-      order: n.order || 0,
-    });
-    setEnvelopes(newEnvelopes);
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "NEW",
-        createdAt: firestore.Timestamp.now(),
-        nvelopeOrPaymentId: n.id,
-        amount: n.total,
-        description: `Added new nvelope ${n.name} with $${n.total}`,
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId!,
-      func: () => editEnvelopes(newEnvelopes, activeBudgetId!),
-    });
-
-    await updateBudgetStateAndDBB(Number(n.total) * -1, activeBudgetId!, totalSpendingBudget, setTotalSpendingBudget);
-    resetState();
-    Toast.show({ type: "success", text1: "Nvelope created" });
-  }
-
-  async function handleSetShowSpendingPage(n: Nvelope) {
-    setEnvelopeToEdit(n);
-  }
-
-  async function deleteEnvelope() {
-    if (!user || !envelopeToEdit) return;
-    try {
-      setLoadingText("Deleting Nvelope...");
-      setShowLoading(true);
-      const newEnvelopes = [...envelopes].filter((e) => e.id !== envelopeToEdit.id);
-      setEnvelopes(newEnvelopes);
-      await editDatabaseWithTransaction({
-        t: {
-          id: createTransactionId(user),
-          type: "DELETE",
-          description: `Deleted nvelope ${envelopeToEdit.name}`,
-          createdAt: firestore.Timestamp.now(),
-          createdBy: user.email ?? user.uid,
-        },
-        budgetId: activeBudgetId!,
-        func: () => editEnvelopes(newEnvelopes, activeBudgetId!),
-      });
-      resetState();
-      Toast.show({ type: "success", text1: "Nvelope deleted" });
-    } catch (error) {
-      console.error("Error deleting envelope:", error);
-      setShowLoading(false);
-      Toast.show({ type: "error", text1: "Failed to delete nvelope" });
-    }
-  }
-
-  //Edit Nvelopes AND budget
-  async function editEnvelopeAndBudget(n: Nvelope) {
-    if (!user) return;
-    try {
-      const originalEnvelope = envelopes.find((e) => e.id === n.id);
-      if (!originalEnvelope) return;
-      setLoadingText("Editing Nvelope...");
-      setShowLoading(true);
-      if (originalEnvelope.total > n.total) {
-        await updateBudgetStateAndDBB(
-          Number(originalEnvelope.total - n.total),
-          activeBudgetId!,
-          totalSpendingBudget,
-          setTotalSpendingBudget,
-        );
-      } else if (originalEnvelope.total < n.total) {
-        await updateBudgetStateAndDBB(
-          Number(n.total - originalEnvelope.total) * -1,
-          activeBudgetId!,
-          totalSpendingBudget,
-          setTotalSpendingBudget,
-        );
-      }
-      const newEnvelopes = [...envelopes].map((e) => (e.id === n.id ? n : e));
-      setEnvelopes(newEnvelopes);
-      await editDatabaseWithTransaction({
-        t: {
-          id: createTransactionId(user),
-          type: "EDIT",
-          description: `Manually Edited "${n.name}"`,
-          nvelopeOrPaymentId: n.id,
-          createdAt: firestore.Timestamp.now(),
-          createdBy: user.email ?? user.uid,
-        },
-        budgetId: activeBudgetId!,
-        func: () => editEnvelopes(newEnvelopes, activeBudgetId!),
-      });
-      resetState();
-      Toast.show({ type: "success", text1: "Nvelope updated" });
-    } catch (error) {
-      console.error("Error editing envelope:", error);
-      setShowLoading(false);
-      Toast.show({ type: "error", text1: "Failed to update nvelope" });
-    }
-  }
-
-  // Edit just the envelopes without affecting budget
-  async function editEnvelope(n: Nvelope, isSpending: boolean, spendDesc?: string, amount?: number) {
-    if (!user) return;
-    const originalEnvelope = envelopes.find((e) => e.id === n.id);
-    if (!originalEnvelope) return;
-    setLoadingText(isSpending ? `Spending from ${n.name}...` : "Editing Nvelope...");
-    setShowLoading(true);
-    const newEnvelopes = [...envelopes].map((e) => (e.id === n.id ? n : e));
-    setEnvelopes(newEnvelopes);
-    try {
-      await editDatabaseWithTransaction({
-        t: {
-          id: createTransactionId(user),
-          type: isSpending ? "SPEND" : "EDIT",
-          description: spendDesc || `Manually edited ${n.name}.`,
-          nvelopeOrPaymentId: n.id,
-          ...(amount !== undefined && { amount }),
-          createdAt: firestore.Timestamp.now(),
-          createdBy: user.email ?? user.uid,
-        },
-        budgetId: activeBudgetId!,
-        func: () => editEnvelopes(newEnvelopes, activeBudgetId!),
-      });
-    } catch (error) {}
-
-    resetState();
-  }
-
-  function handleSetupEdit(n: Nvelope) {
-    setIsDeleting(false);
-    setEnvelopeToEdit(n);
-    setIsEditingEnvelope(true);
-  }
-
-  function handleSetupNewEnvelope() {
-    setEnvelopeToEdit(undefined);
-    setIsAdding(true);
-  }
-
   function resetState() {
-    setIsAdding(false);
-    setIsEditingEnvelope(false);
-    setIsDeleting(false);
-    setEnvelopeToEdit(undefined);
     setCashAmount(0);
     setCashName("");
     setIsAddingCash(false);
     setShowBudgetWarning(false);
     setShowLoading(false);
     setLoadingText("");
-    setIsAddingCashToEnvelope(false);
-  }
-
-  function handleSetupDelete(id?: string) {
-    if (id) {
-      setEnvelopeToEdit(envelopes.find((e) => e.id === id));
-    }
-    setIsEditingEnvelope(false);
-    setIsAdding(false);
-    setIsDeleting(true);
   }
 
   async function handleResetEnvelopesAndPaid() {
@@ -570,38 +391,6 @@ export default function MainView() {
     });
     resetState();
     Toast.show({ type: "success", text1: spending ? "Cash removed from budget" : "Cash added to budget" });
-  }
-
-  async function addCashToEnvelope(optionalAmount: number | undefined) {
-    const n = envelopes.find((e) => e.id === envelopeToEdit?.id);
-    if (!n || (cashAmount <= 0 && !optionalAmount) || !user) return;
-    setLoadingText("Filling Nvelope...");
-    setShowLoading(true);
-    const amountToUse = optionalAmount ?? cashAmount;
-    const newEnvelopes = [...envelopes].map((e) => (e.id === n.id ? { ...n, total: n.total + amountToUse } : e));
-    console.log({amountToUse, newEnvelopes})
-    await updateBudgetStateAndDBB(amountToUse * -1, activeBudgetId!, totalSpendingBudget, setTotalSpendingBudget);
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "FILL",
-        description: `Added $${amountToUse} to ${n.name}`,
-        nvelopeOrPaymentId: n.id,
-        amount: amountToUse,
-        createdAt: firestore.Timestamp.now(),
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId!,
-      func: () => editEnvelopes(newEnvelopes, activeBudgetId!),
-    });
-    setEnvelopes(newEnvelopes);
-    Toast.show({ type: "success", text1: `${amountToUse} added to ${n.name}` });
-    resetState();
-  }
-
-  function handleAddCashToEnvelope(envelope: Nvelope) {
-    setIsAddingCashToEnvelope(true);
-    setEnvelopeToEdit(envelope);
   }
 
   if (showBudgetSettings) return <BudgetSettings handleClose={() => setShowBudgetSettings(false)} />;
@@ -661,20 +450,6 @@ export default function MainView() {
     );
   }
 
-  if (isDeleting && envelopeToEdit) {
-    return (
-      <>
-        {showLoading && <Loading text={loadingText} />}
-        <MainEnvelope
-          kind="deleteEnvelope"
-          envelope={envelopeToEdit}
-          handleBack={resetState}
-          handleDeleteEnvelope={() => deleteEnvelope()}
-        />
-      </>
-    );
-  }
-
   if (showPaymentInputs) {
     if (paymentToEdit) {
       return (
@@ -704,30 +479,6 @@ export default function MainView() {
         </>
       );
     } else if (user) return <PaymentForm paymentToEdit={null} user={user} handleBack={resetPaymentState} />;
-  }
-
-  if (isEditingEnvelope && envelopeToEdit) {
-    return (
-      <>
-        {showLoading && <Loading text={loadingText} />}
-        <MainEnvelope
-          kind="editEnvelope"
-          envelope={envelopeToEdit}
-          editEnvelope={editEnvelope}
-          handleBack={resetState}
-          handleDeleteEnvelope={() => handleSetupDelete()}
-        />
-      </>
-    );
-  }
-
-  if (isAdding) {
-    return (
-      <>
-        {showLoading && <Loading text={loadingText} />}
-        <MainEnvelope kind="addEnvelope" envelope={emptyEnvelope} handleSaveEnvelope={saveNewEnvelope} handleBack={resetState} />
-      </>
-    );
   }
 
   if (showBudgetWarning) {
@@ -772,20 +523,6 @@ export default function MainView() {
     );
   }
 
-  if (isAddingCashToEnvelope) {
-    return (
-      <AddCashToEnvelopeForm
-        showLoading={showLoading}
-        loadingText={loadingText}
-        cashAmount={cashAmount}
-        setCashAmount={setCashAmount}
-        addCashToEnvelope={addCashToEnvelope}
-        envelopeToEdit={envelopeToEdit}
-        setIsAddingCashToEnvelope={setIsAddingCashToEnvelope}
-      />
-    );
-  }
-
   return (
     <>
       <View className="w-full text-center items-center flex-1 bg-my-white-light">
@@ -814,15 +551,7 @@ export default function MainView() {
             )}
 
             {content === "NVELOPES" ? (
-              <NvelopesContainer
-                editEnvelope={editEnvelopeAndBudget}
-                handleAddCashToEnvelope={handleAddCashToEnvelope}
-                resetState={resetState}
-                handleSetupNewEnvelope={handleSetupNewEnvelope}
-                handleSetupEdit={handleSetupEdit}
-                handleSetShowSpendingPage={handleSetShowSpendingPage}
-                handleDeleteEnvelope={handleSetupDelete}
-              />
+              <NvelopesContainer />
             ) : content === "BILLS" ? (
               <PaymentMap
                 paymentsThisPeriod={paymentsThisPeriod}

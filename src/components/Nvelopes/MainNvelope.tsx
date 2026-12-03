@@ -74,7 +74,7 @@ export default function MainEnvelope({
   switch (kind) {
     case "deleteEnvelope":
       return (
-        <Modal>
+        <Modal onRequestClose={handleBack}>
           <View className="w-full h-screen bg-my-black-dark items-center justify-center">
             <View className="p-4 gap-2 w-screen h-[50%] m-auto justify-center items-center ">
               <MyText className="p-4 rounded-md text-my-white-light w-full text-center">

@@ -7,108 +7,97 @@ import { useEffect, useState } from "react";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import { getTransactions } from "../../firebase/budgets";
 import Transactions from "../Transactions/Transactions";
-import { createTransactionId } from "../../util/util";
-import { editDatabaseWithTransaction, editEnvelopes } from "../../firebase/editData";
-import { useAuth } from "../../context/AuthContext/useAuth";
-import firestore from "@react-native-firebase/firestore";
-import { useDatabase } from "../../context/DatabaseContext/useDatabase";
-import Toast from "react-native-toast-message";
 import NvelopeActionBtns from "../Buttons/NvelopeActionBtns";
 import Loading from "../Loading";
 import Spacer from "../Spacer";
 import BackButton from "../Nav/BackButton";
-import BottomIcon from "../Nav/BottomIcon";
 import MoneyInput from "../Payments/MoneyInput";
+import AddCashToEnvelopeForm from "../Forms/AddCashToEnvelopeForm";
+import GiveAndTake from "../Payments/GiveAndTake";
+import MainEnvelope from "./MainNvelope";
+import { useEnvelopeActions } from "../../hooks/useEnvelopeActions";
+
+type BigEnvelopeView = "main" | "spend" | "add" | "take" | "edit" | "delete" | "transactions";
 
 interface IBigEnvelope {
   handleBack: () => void;
   envelope: Nvelope;
-  resetState: () => void;
-  handleSetShowSpendingPage: (envelope: Nvelope) => void;
-  handleSetupEdit: (envelope: Nvelope) => void;
-  setUpShowGiveAndTake: (envelope: Nvelope) => void;
-  handleDeleteEnvelope: (id: string) => void;
-  handleAddCashToEnvelope: (envelope: Nvelope) => void;
 }
 
-export default function BigEnvelope({
-  handleBack,
-  envelope,
-  handleSetupEdit,
-  setUpShowGiveAndTake,
-  handleDeleteEnvelope,
-  handleAddCashToEnvelope,
-}: IBigEnvelope) {
+export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   const { activeBudgetId } = useBudget();
-  const { envelopes, setEnvelopes, totalSpendingBudget } = useDatabase();
+  const {
+    loadingText,
+    spendFromEnvelope,
+    addCashToEnvelope,
+    editEnvelope,
+    deleteEnvelope,
+    takeFromEnvelope,
+    takeAndGive,
+  } = useEnvelopeActions();
 
-  const { user } = useAuth();
-
+  const [activeView, setActiveView] = useState<BigEnvelopeView>("main");
   const [transactions, setTransactions] = useState<NvelopesTransaction[]>([]);
-  const [showTransactions, setShowTransactions] = useState(false);
   const [amount, setAmount] = useState(0);
-  const [isSpending, setIsSpending] = useState(false);
-  const [showSpendInput, setShowSpendInput] = useState(false);
 
   useEffect(() => {
+    if (!activeBudgetId) return;
+    let cancelled = false;
     async function getEnvelopeTransactions() {
       const allTransactions = await getTransactions(activeBudgetId!);
+      if (cancelled) return;
       const filteredTransactions = allTransactions.filter((t) => t.nvelopeOrPaymentId === envelope.id);
       setTransactions(filteredTransactions);
     }
     getEnvelopeTransactions();
-  }, [activeBudgetId, envelope.id]);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBudgetId, envelope.id, envelope.total, envelope.spent]);
 
   const envelopeRemainder = envelope.total - envelope.spent;
 
-  async function handleSpend(spendAll?: boolean) {
-    const amountToSpend = spendAll ? envelopeRemainder : amount;
-    if ((!spendAll && amount <= 0) || !user) return;
-
-    if (envelope.spent + amountToSpend > envelope.total) {
-      Toast.show({
-        type: "error",
-        text1: "You don't have the funds. Add Money From Budget below",
-      });
-      return;
-    }
-
-    const newEnvelopes = envelopes.map((n) => (n.id === envelope.id ? { ...n, spent: n.spent + amountToSpend } : n));
-    const spendDesc = `${user.email} spent $${amountToSpend} from ${envelope.name}`;
-    setEnvelopes(newEnvelopes);
-    setIsSpending(true);
-    try {
-      await editDatabaseWithTransaction({
-        t: {
-          id: createTransactionId(user),
-          type: "SPEND",
-          description: spendDesc,
-          nvelopeOrPaymentId: envelope.id,
-          amount: spendAll ? envelopeRemainder : amount,
-          createdAt: firestore.Timestamp.now(),
-          createdBy: user.email ?? user.uid,
-        },
-        budgetId: activeBudgetId!,
-        func: () => editEnvelopes(newEnvelopes, activeBudgetId!),
-      });
-    } catch (error) {
-      Toast.show({
-        type: "error",
-        text1: "Failed to save spend, please try again",
-      });
-      setEnvelopes(envelopes); // roll back optimistic update
-    } finally {
-      setIsSpending(false);
-    }
-
-    handleBack?.();
+  function returnToEnvelope() {
+    setAmount(0);
+    setActiveView("main");
   }
 
-  if (isSpending) return <Loading text={`Spending from ${envelope.name}...`} />;
+  async function handleSpend(spendAll?: boolean) {
+    const amountToSpend = spendAll ? envelopeRemainder : amount;
+    const ok = await spendFromEnvelope(envelope, amountToSpend);
+    if (ok) returnToEnvelope();
+  }
 
-  if (showTransactions)
+  async function handleAddCash(amountToAdd: number) {
+    const ok = await addCashToEnvelope(envelope, amountToAdd);
+    if (ok) returnToEnvelope();
+  }
+
+  async function handleTakeFromEnvelope(amountToTake?: number) {
+    const ok = await takeFromEnvelope(envelope, amountToTake);
+    if (ok) returnToEnvelope();
+  }
+
+  async function handleTakeAndGive(targetEnvelope: Nvelope, amountToGive: number) {
+    const ok = await takeAndGive(envelope, targetEnvelope, amountToGive);
+    if (ok) returnToEnvelope();
+  }
+
+  async function handleEdit(updated: Nvelope, isSpending: boolean, spendDesc?: string, spendAmount?: number) {
+    const ok = await editEnvelope(updated, isSpending, spendDesc, spendAmount);
+    if (ok) returnToEnvelope();
+  }
+
+  async function handleDelete() {
+    const ok = await deleteEnvelope(envelope);
+    if (ok) handleBack();
+  }
+
+  if (loadingText) return <Loading text={loadingText} />;
+
+  if (activeView === "transactions")
     return (
-      <Modal>
+      <Modal onRequestClose={returnToEnvelope}>
         <View className="bg-my-white-light w-full h-full">
           <View className="h-fit max-h-[45rem] m-auto w-[90%] justify-center items-center border-2 rounded-md">
             <MyText className="text-3xl bg-white w-full text-center rounded-t-md">{envelope.name.toUpperCase()}</MyText>
@@ -117,14 +106,14 @@ export default function BigEnvelope({
               <Transactions transactions={transactions} />
             </View>
           </View>
-          <BackButton onBack={() => setShowTransactions(false)} />
+          <BackButton onBack={returnToEnvelope} />
         </View>
       </Modal>
     );
 
-  if (showSpendInput)
+  if (activeView === "spend")
     return (
-      <Modal>
+      <Modal onRequestClose={returnToEnvelope}>
         <View className="bg-my-white-light w-full h-full justify-center">
           <View className="h-fit w-full justify-center items-center pt-12 gap-8">
             <MyText className="text-lg">Spend From {envelope.name.toUpperCase()}</MyText>
@@ -139,18 +128,43 @@ export default function BigEnvelope({
             />
             <Btn
               color="gold"
-              disabled={envelope.total - envelope.spent <= 0}
-              text={`Spend all $${(envelope.total - envelope.spent).toFixed(2)}`}
+              disabled={envelopeRemainder <= 0}
+              text={`Spend all $${envelopeRemainder.toFixed(2)}`}
               onPress={() => handleSpend(true)}
             />
           </View>
-          <BackButton onBack={() => setShowSpendInput(false)} />
+          <BackButton onBack={returnToEnvelope} />
         </View>
       </Modal>
     );
 
+  if (activeView === "add")
+    return <AddCashToEnvelopeForm envelope={envelope} addCashToEnvelope={handleAddCash} handleBack={returnToEnvelope} />;
+
+  if (activeView === "take")
+    return (
+      <GiveAndTake
+        envelope={envelope}
+        handleBack={returnToEnvelope}
+        takeFromEnvelope={handleTakeFromEnvelope}
+        takeAndGive={handleTakeAndGive}
+      />
+    );
+
+  if (activeView === "edit")
+    return (
+      <Modal onRequestClose={returnToEnvelope}>
+        <MainEnvelope kind="editEnvelope" envelope={envelope} editEnvelope={handleEdit} handleBack={returnToEnvelope} />
+      </Modal>
+    );
+
+  if (activeView === "delete")
+    return (
+      <MainEnvelope kind="deleteEnvelope" envelope={envelope} handleBack={returnToEnvelope} handleDeleteEnvelope={handleDelete} />
+    );
+
   return (
-    <Modal>
+    <Modal onRequestClose={handleBack}>
       <View className="bg-my-white-light h-full">
         <View className="w-full items-center mt-[4rem] p-4 gap-2 bg-my-white-dark/70">
           <FontAwesome name="envelope-open" size={50} color="#FFF" />
@@ -161,30 +175,31 @@ export default function BigEnvelope({
             <View className="w-[24rem] items-center justify-center gap-2 bg-my-blue-dark/80 p-8 rounded-md">
               <View className="w-fit gap-2 justify-between flex-row itmes-center">
                 <MyText className="text-my-white-light">Remainder: </MyText>
-                <MyText
-                  className={`${envelopeRemainder - amount < 0 ? "text-my-red-dark" : "text-my-white-light"} text-center text-s`}
-                >
-                  ${(envelopeRemainder - amount).toFixed(2)}
+                <MyText className={`${envelopeRemainder < 0 ? "text-my-red-dark" : "text-my-white-light"} text-center text-s`}>
+                  ${envelopeRemainder.toFixed(2)}
                 </MyText>
               </View>
               <Spacer h={1} />
               <NvelopeActionBtns
-                onSpend={() => setShowSpendInput(true)}
-                onAdd={() => handleAddCashToEnvelope(envelope)}
-                onTake={() => setUpShowGiveAndTake(envelope)}
+                onSpend={() => {
+                  setAmount(0);
+                  setActiveView("spend");
+                }}
+                onAdd={() => setActiveView("add")}
+                onTake={() => setActiveView("take")}
                 n={envelope}
               />
             </View>
 
-            <Pressable disabled={transactions.length < 1} onPress={() => setShowTransactions(true)}>
+            <Pressable disabled={transactions.length < 1} onPress={() => setActiveView("transactions")}>
               <MyText className="text-center text-my-blue-dark underline">Show Transactions</MyText>
             </Pressable>
           </View>
 
           <NvelopeActionBtns
             onBack={handleBack}
-            onEdit={() => handleSetupEdit(envelope)}
-            onDelete={() => handleDeleteEnvelope(envelope.id)}
+            onEdit={() => setActiveView("edit")}
+            onDelete={() => setActiveView("delete")}
             n={envelope}
           />
         </View>

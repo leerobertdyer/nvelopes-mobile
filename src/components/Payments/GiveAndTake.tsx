@@ -23,7 +23,12 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
   const { envelopes, totalSpendingBudget } = useDatabase();
 
   return (
-    <Modal>
+    <Modal
+      onRequestClose={() => {
+        setIsGiving(false);
+        handleBack();
+      }}
+    >
       <ScrollView contentContainerClassName="w-full min-h-screen items-center justify-center bg-my-white-light">
         <View className="w-full h-fit  items-center justify-center bg-my-black-base p-4">
           <MyText className="text-2xl font-bold mb-4 text-my-white-dark">Give and Take</MyText>

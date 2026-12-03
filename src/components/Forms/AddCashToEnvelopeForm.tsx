@@ -1,35 +1,27 @@
+import { useState } from "react";
 import { Modal, ScrollView, View } from "react-native";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { Nvelope } from "../../types";
 import Btn from "../Buttons/Btn";
-import Loading from "../Loading";
 import MoneyInput from "../Payments/MoneyInput";
 import { MyText } from "../MyText";
 
-interface iAddCashToEnvelopeForm {
-  showLoading: boolean;
-  loadingText: string;
-  cashAmount: number;
-  envelopeToEdit?: Nvelope;
-  setCashAmount: (n: number) => void;
-  addCashToEnvelope: (optionalAmount?: number | undefined) => Promise<void>;
-  setIsAddingCashToEnvelope: (b: boolean) => void;
+interface AddCashToEnvelopeFormProps {
+  envelope: Nvelope;
+  addCashToEnvelope: (amount: number) => Promise<void>;
+  handleBack: () => void;
 }
 
 export default function AddCashToEnvelopeForm({
-  showLoading,
-  loadingText,
-  cashAmount,
-  envelopeToEdit,
-  setCashAmount,
+  envelope,
   addCashToEnvelope,
-  setIsAddingCashToEnvelope,
-}: iAddCashToEnvelopeForm) {
+  handleBack,
+}: AddCashToEnvelopeFormProps) {
   const { totalSpendingBudget } = useDatabase();
+  const [cashAmount, setCashAmount] = useState(0);
 
   return (
-    <Modal>
-      {showLoading && <Loading text={loadingText} />}
+    <Modal onRequestClose={handleBack}>
       <ScrollView className="w-full h-full bg-my-white-light" contentContainerClassName="items-center justify-center min-h-full">
         <View className={`${totalSpendingBudget - cashAmount < 0 ? "bg-my-red-dark" : "bg-my-green-dark "} h-fit w-full  p-4`}>
           <MyText className="text-my-white-base mb-2 text-center">Available Budget: ${totalSpendingBudget.toFixed(2)}</MyText>
@@ -39,7 +31,7 @@ export default function AddCashToEnvelopeForm({
             </MyText>
           )}
           <MyText className="p-2 text-my-white-light text-center">Add cash to</MyText>
-          <MyText className="text-my-white-dark text-center mb-4">{envelopeToEdit?.name}</MyText>
+          <MyText className="text-my-white-dark text-center mb-4">{envelope.name}</MyText>
           <MoneyInput id="add-cash-amount" label="" value={cashAmount} onChange={setCashAmount} placeholder="Amount" />
         </View>
         <View className="w-full items-center gap-2 mt-4">
@@ -56,7 +48,7 @@ export default function AddCashToEnvelopeForm({
           <Btn
             onPress={() => {
               setCashAmount(0);
-              setIsAddingCashToEnvelope(false);
+              handleBack();
             }}
             color="red"
             text="Cancel"
