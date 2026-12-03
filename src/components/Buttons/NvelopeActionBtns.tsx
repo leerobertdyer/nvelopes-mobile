@@ -30,7 +30,7 @@ function ActionBtn({ label, icon, className, onPress, disabled, color = "white",
 }
 
 interface INvelopeActionBtns {
-  n: Nvelope;
+  n: Nvelope | undefined;
   onTake?: () => void;
   onAdd?: (n: Nvelope) => void;
   onSpend?: () => void;
@@ -52,7 +52,7 @@ export default function NvelopeActionBtns({
   return (
     <View className="w-full gap-8 items-center">
       <View className="flex-row h-fit justify-center gap-4 items-center">
-        {onAdd && (
+        {onAdd && n && (
           <ActionBtn
             label="ADD"
             icon="CASH"
@@ -62,7 +62,7 @@ export default function NvelopeActionBtns({
             onPress={() => onAdd(n)}
           />
         )}
-        {onSpend && (
+        {onSpend && n && (
           <ActionBtn
             disabled={n.total - n.spent <= 0}
             label="SPEND"
@@ -73,7 +73,7 @@ export default function NvelopeActionBtns({
             onPress={() => onSpend()}
           />
         )}
-        {onTake && (
+        {onTake && n && (
           <ActionBtn
             disabled={n.total - n.spent <= 0}
             label="TAKE"
@@ -82,7 +82,7 @@ export default function NvelopeActionBtns({
             onPress={() => onTake()}
           />
         )}
-        {onSpendAll && (
+        {onSpendAll && n && (
           <ActionBtn
             disabled={n.total - n.spent <= 0}
             label="SPEND ALL"
@@ -103,7 +103,7 @@ export default function NvelopeActionBtns({
             onPress={onBack}
           />
         )}
-        {onEdit && (
+        {onEdit && n && (
           <ActionBtn
             label="EDIT"
             icon="EDIT"
@@ -114,7 +114,7 @@ export default function NvelopeActionBtns({
             onPress={() => onEdit()}
           />
         )}
-        {onDelete && (
+        {onDelete && n && (
           <ActionBtn
             label="DELETE"
             icon="DELETE"

@@ -5,6 +5,7 @@ import Input from "../Input";
 import MoneyInput from "../Payments/MoneyInput";
 import { MyText } from "../MyText";
 import Btn from "../Buttons/Btn";
+import NvelopeActionBtns from "../Buttons/NvelopeActionBtns";
 
 interface IProps {
   newEnvelopeName: string;
@@ -36,83 +37,76 @@ export default function EnvelopeForm(props: IProps) {
   } = props;
 
   return (
-    <ScrollView
-      className="w-full h-full bg-my-white-light"
-      contentContainerClassName="items-center justify-center min-h-full"
-    >
-      <View className="w-full bg-my-blue-dark h-fit items-center justify-center p-4 gap-4 m-auto">
-        <MyText className="text-my-white-dark p-2 text-3xl text-center w-full">
-          {isEditing ? "Edit Nvelope" : "Add New Nvelope"}
-        </MyText>
-        <View className="w-full gap-4">
-          <Input
-            id="newEnvelopeName"
-            label="What is your nvelope for?"
-            labelColor="text-my-white-light"
-            placeholder="Nvelope name"
-            value={newEnvelopeName ?? ""}
-            onChange={(e) => setNewEnvelopeName(e.toLowerCase())}
-          />
-          {newEnvelopeName && (
-            <>
-              <MoneyInput
-                id="newTotal"
-                label="How much do you want to add?"
-                labelColor="text-my-white-light"
-                placeholder="Nvelope Amount"
-                value={newEnvelopeTotal}
-                onChange={setNewEnvelopeTotal}
-              />
-              {setNewEnvelopeSpent != null && (
+    <ScrollView className="w-full h-full bg-my-white-light" contentContainerClassName="items-center justify-center min-h-full">
+      <View className="w-full gap-4">
+        <View className="w-full bg-my-blue-dark h-fit items-center justify-center p-6 gap-4 m-auto">
+          <MyText className="text-my-white-dark p-2 text-3xl text-center w-full">
+            {isEditing ? "Edit Nvelope" : "Add New Nvelope"}
+          </MyText>
+          <View className="w-full gap-4">
+            <Input
+              id="newEnvelopeName"
+              label="What is your nvelope for?"
+              labelColor="text-my-white-light"
+              placeholder="Nvelope name"
+              value={newEnvelopeName ?? ""}
+              onChange={(e) => setNewEnvelopeName(e.toLowerCase())}
+            />
+            {newEnvelopeName && (
+              <>
                 <MoneyInput
-                  id="newSpent"
-                  label="How much is already spent?"
-                  labelColor="black"
-                  placeholder="Spent"
-                  value={newEnvelopeSpent ?? 0}
-                  onChange={(n) => setNewEnvelopeSpent(n)}
+                  id="newTotal"
+                  label="How much do you want to add?"
+                  labelColor="text-my-white-light"
+                  placeholder="Nvelope Amount"
+                  value={newEnvelopeTotal}
+                  onChange={setNewEnvelopeTotal}
                 />
-              )}
-            </>
-          )}
-          {newEnvelopeName && (
-            <Btn
-              onPress={
-                isEditing && envelope
-                  ? () => {
-                      editEnvelope?.(
-                        {
-                          id: envelope!.id,
+                {setNewEnvelopeSpent != null && (
+                  <MoneyInput
+                    id="newSpent"
+                    label="How much is already spent?"
+                    labelColor="black"
+                    placeholder="Spent"
+                    value={newEnvelopeSpent ?? 0}
+                    onChange={(n) => setNewEnvelopeSpent(n)}
+                  />
+                )}
+              </>
+            )}
+            {newEnvelopeName && (
+              <Btn
+                onPress={
+                  isEditing && envelope
+                    ? () => {
+                        editEnvelope?.(
+                          {
+                            id: envelope!.id,
+                            name: newEnvelopeName,
+                            total: newEnvelopeTotal,
+                            spent: newEnvelopeSpent ?? envelope.spent,
+                            order: envelope.order || 1000,
+                          },
+                          false,
+                        );
+                      }
+                    : () => {
+                        handleSaveEnvelope?.({
+                          id: randomUUID(),
                           name: newEnvelopeName,
                           total: newEnvelopeTotal,
-                          spent: newEnvelopeSpent ?? envelope.spent,
-                          order: envelope.order || 1000,
-                        },
-                        false,
-                      );
-                    }
-                  : () => {
-                      handleSaveEnvelope?.({
-                        id: randomUUID(),
-                        name: newEnvelopeName,
-                        total: newEnvelopeTotal,
-                        spent: 0,
-                        order: 0,
-                      });
-                    }
-              }
-              color="green"
-              text="Save"
-            />
-          )}
-          <Btn
-            onPress={() => {
-              handleBack?.();
-            }}
-            color="red"
-            text="Go Back"
-          />
+                          spent: 0,
+                          order: 0,
+                        });
+                      }
+                }
+                color="green"
+                text="Save"
+              />
+            )}
+          </View>
         </View>
+        {handleBack && <NvelopeActionBtns n={envelope} onBack={handleBack} />}
       </View>
     </ScrollView>
   );

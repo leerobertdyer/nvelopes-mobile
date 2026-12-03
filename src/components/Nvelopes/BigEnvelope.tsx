@@ -26,15 +26,8 @@ interface IBigEnvelope {
 
 export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   const { activeBudgetId } = useBudget();
-  const {
-    loadingText,
-    spendFromEnvelope,
-    addCashToEnvelope,
-    editEnvelope,
-    deleteEnvelope,
-    takeFromEnvelope,
-    takeAndGive,
-  } = useEnvelopeActions();
+  const { loadingText, spendFromEnvelope, addCashToEnvelope, editEnvelope, deleteEnvelope, takeFromEnvelope, takeAndGive } =
+    useEnvelopeActions();
 
   const [activeView, setActiveView] = useState<BigEnvelopeView>("main");
   const [transactions, setTransactions] = useState<NvelopesTransaction[]>([]);
@@ -65,17 +58,17 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   async function handleSpend(spendAll?: boolean) {
     const amountToSpend = spendAll ? envelopeRemainder : amount;
     const ok = await spendFromEnvelope(envelope, amountToSpend);
-    if (ok) returnToEnvelope();
+    if (ok) handleBack();
   }
 
   async function handleAddCash(amountToAdd: number) {
     const ok = await addCashToEnvelope(envelope, amountToAdd);
-    if (ok) returnToEnvelope();
+    if (ok) handleBack();
   }
 
   async function handleTakeFromEnvelope(amountToTake?: number) {
     const ok = await takeFromEnvelope(envelope, amountToTake);
-    if (ok) returnToEnvelope();
+    if (ok) handleBack();
   }
 
   async function handleTakeAndGive(targetEnvelope: Nvelope, amountToGive: number) {
@@ -114,10 +107,12 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   if (activeView === "spend")
     return (
       <Modal onRequestClose={returnToEnvelope}>
-        <View className="bg-my-white-light w-full h-full justify-center">
-          <View className="h-fit w-full justify-center items-center pt-12 gap-8">
-            <MyText className="text-lg">Spend From {envelope.name.toUpperCase()}</MyText>
-            <View className="bg-my-blue-dark p-8 rounded-md w-[90%] m-auto">
+        <View className="bg-my-white-light w-full h-full justify-end pb-[10rem]">
+          <View className="h-fit w-full justify-center items-center gap-2">
+            <MyText className="text-lg">
+              Spend From <MyText className="text-2xl text-my-black-dark underline">{envelope.name.toUpperCase()}</MyText>
+            </MyText>
+            <View className="bg-my-blue-dark p-8 rounded-md w-[90%] mb-4">
               <MoneyInput value={amount} onChange={(n) => setAmount(n)} />
             </View>
             <Btn
@@ -133,7 +128,8 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
               onPress={() => handleSpend(true)}
             />
           </View>
-          <BackButton onBack={returnToEnvelope} />
+          <Spacer h={3} />
+          <NvelopeActionBtns n={envelope} onBack={returnToEnvelope} />
         </View>
       </Modal>
     );
@@ -170,15 +166,15 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
           <FontAwesome name="envelope-open" size={50} color="#FFF" />
           <MyText className="text-my-black-dark text-center text-3xl">{envelope.name}</MyText>
         </View>
+        <View className="w-fit gap-2 justify-center flex-row itmes-center bg-my-black-light">
+          <MyText className="text-my-white-light">Remainder: </MyText>
+          <MyText className={`${envelopeRemainder < 0 ? "text-my-red-dark" : "text-my-white-light"} text-center text-s`}>
+            ${envelopeRemainder.toFixed(2)}
+          </MyText>
+        </View>
         <View className="h-fit w-full justify-center items-center py-12 gap-8 flex-1">
           <View className="w-full items-center justify-start gap-4">
             <View className="w-[24rem] items-center justify-center gap-2 bg-my-blue-dark/80 p-8 rounded-md">
-              <View className="w-fit gap-2 justify-between flex-row itmes-center">
-                <MyText className="text-my-white-light">Remainder: </MyText>
-                <MyText className={`${envelopeRemainder < 0 ? "text-my-red-dark" : "text-my-white-light"} text-center text-s`}>
-                  ${envelopeRemainder.toFixed(2)}
-                </MyText>
-              </View>
               <Spacer h={1} />
               <NvelopeActionBtns
                 onSpend={() => {
@@ -195,7 +191,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
               <MyText className="text-center text-my-blue-dark underline">Show Transactions</MyText>
             </Pressable>
           </View>
-
+          <Spacer h={2} />
           <NvelopeActionBtns
             onBack={handleBack}
             onEdit={() => setActiveView("edit")}

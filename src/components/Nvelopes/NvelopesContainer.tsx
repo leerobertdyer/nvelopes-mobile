@@ -16,6 +16,7 @@ import Loading from "../Loading";
 import Btn from "../Buttons/Btn";
 import MainEnvelope from "./MainNvelope";
 import { useEnvelopeActions } from "../../hooks/useEnvelopeActions";
+import { MyText } from "../MyText";
 
 const emptyEnvelope: Nvelope = {
   id: "",
@@ -63,8 +64,14 @@ export default function Nvelopes() {
     return <BigEnvelope envelope={selectedEnvelope} handleBack={() => setSelectedEnvelopeId(null)} />;
   }
 
+  const nvelopesTotal = envelopes.reduce((acc, n) => (n.total - n.spent) + acc, 0)
+
   return (
-    <View className="justify-between items-center w-full flex-1 mb-4">
+    <View className="justify-between items-center w-full flex-1 my-4">
+      <View>
+        <MyText>Nvelopes Total</MyText>
+        <MyText>{nvelopesTotal}</MyText>
+      </View>
       {envelopes.length > 0 && (
         <DraggableNvelope
           onReorder={handleReorderNvelopes}

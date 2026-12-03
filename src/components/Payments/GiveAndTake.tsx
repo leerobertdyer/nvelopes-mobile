@@ -8,6 +8,8 @@ import { Nvelope } from "../../types";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { MyText } from "../MyText";
 import BackButton from "../Nav/BackButton";
+import NvelopeActionBtns from "../Buttons/NvelopeActionBtns";
+import Spacer from "../Spacer";
 
 interface GiveAndTakeProps {
   envelope: Nvelope;
@@ -29,7 +31,7 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
         handleBack();
       }}
     >
-      <ScrollView contentContainerClassName="w-full min-h-screen items-center justify-center bg-my-white-light">
+      <ScrollView contentContainerClassName="w-full min-h-screen items-center justify-end bg-my-white-light pb-[7rem]">
         <View className="w-full h-fit  items-center justify-center bg-my-black-base p-4">
           <MyText className="text-2xl font-bold mb-4 text-my-white-dark">Give and Take</MyText>
           <View className="items-center gap-2 w-full">
@@ -117,7 +119,9 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
             )}
           </View>
         </View>
-        <BackButton
+        <Spacer h={4} />
+        <NvelopeActionBtns
+          n={envelope}
           onBack={() => {
             setIsGiving(false);
             handleBack();
