@@ -43,21 +43,23 @@ export default function AddCashToEnvelopeForm({
           <MoneyInput id="add-cash-amount" label="" value={cashAmount} onChange={setCashAmount} placeholder="Amount" />
         </View>
         <View className="w-full items-center gap-2 mt-4">
-          {cashAmount > 0 && <Btn text={`Add ${cashAmount}`} onPress={addCashToEnvelope} color="green" />}
-          <Btn
-            text={`Add all $${totalSpendingBudget.toFixed(2)}`}
-            onPress={() => {
-              addCashToEnvelope(totalSpendingBudget);
-            }}
-            color="gold"
-          />
+          {cashAmount > 0 && <Btn text={`Add ${cashAmount}`} onPress={() => addCashToEnvelope(cashAmount)} color="green" />}
+          {totalSpendingBudget > 0 && (
+            <Btn
+              text={`Add all $${totalSpendingBudget.toFixed(2)}`}
+              onPress={() => {
+                addCashToEnvelope(totalSpendingBudget);
+              }}
+              color="gold"
+            />
+          )}
           <Btn
             onPress={() => {
               setCashAmount(0);
               setIsAddingCashToEnvelope(false);
             }}
             color="red"
-            text="Go Back"
+            text="Cancel"
           />
         </View>
       </ScrollView>

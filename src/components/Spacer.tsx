@@ -5,5 +5,6 @@ interface ISpacer {
   h?: number;
 }
 export default function Spacer({ w = 1, h = 1 }: ISpacer) {
-  return <View className={`w-[${w}rem] h-[${h}rem]`} />;
+  const c = `w-[${w}rem] h-[${h}rem]`
+  return <View className={c} />;
 }

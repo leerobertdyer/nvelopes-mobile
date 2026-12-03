@@ -137,7 +137,7 @@ export default function BigPayment({ handleBack, paymentToEdit, handleUpdatePaid
             onPress={() => {
               setShowForm(true);
             }}
-            text="Manually Edit Payment"
+            text="Edit Payment"
           />
           {p.type === "DEBT" && (p.total ?? 0) > 0 && (
             <Btn

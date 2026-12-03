@@ -21,6 +21,7 @@ import { MyText } from "../MyText";
 import MyIcon from "../MyIcon";
 import { createTransactionId } from "../../util/util";
 import firestore from "@react-native-firebase/firestore";
+import Btn from "../Buttons/Btn";
 const { Timestamp } = firestore;
 
 interface NvelopeProps {
@@ -82,6 +83,7 @@ export default function Nvelopes({
 
   async function takeAndGive(envelope: Nvelope, amount: number) {
     if (!envelope || !envelopeToEdit || !user || !activeBudgetId) return;
+
     envelope.total += amount;
     envelopeToEdit.total -= amount;
     const newEnvelopes = [...envelopes];
@@ -138,26 +140,6 @@ export default function Nvelopes({
     setEnvelopeToEdit(envelope);
   }
 
-  function NewNvelopeCard() {
-    return (
-      <Pressable
-        onPress={handleSetupNewEnvelope}
-        className={`${envelopes.length === 0 ? "w-full justify-center items-center" : ""}`}
-      >
-        <View className={`bg-white border-2 border-dotted rounded-md w-[7rem] h-[5.25rem]`}>
-          <View className="w-full p-2">
-            <View className="items-center justify-between gap-[2px] w-full">
-              <MyText className={`text-my-black-dark text-sm font-medium border-b-2 border-dotted w-full text-center`}>
-                New Nvelope
-              </MyText>
-              <MyIcon type="NVELOPE" size={35} strokeWidth={24} />
-            </View>
-          </View>
-        </View>
-      </Pressable>
-    );
-  }
-
   if (loadingText) return <Loading text={loadingText} />;
   if (showGiveAndTake && envelopeToEdit)
     return (
@@ -185,16 +167,15 @@ export default function Nvelopes({
   }
 
   return (
-    <View className="justify-center items-center w-full h-fit">
-      {envelopes.length === 0 && <NewNvelopeCard />}
+    <View className="justify-between items-center w-full flex-1 mb-4">
       {envelopes.length > 0 && (
         <DraggableNvelope
           onReorder={handleReorderNvelopes}
           envelopes={envelopes}
           onPress={handleSelectListEnvelope}
-          addNvelopeCard={<NewNvelopeCard />}
         />
       )}
+      <Btn color="blue" text="New Nvelope" h="h-[2.5rem]" onPress={handleSetupNewEnvelope}/>
     </View>
   );
 }

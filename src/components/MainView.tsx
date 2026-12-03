@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ViewContent, type Nvelope, type Payment } from "../types";
 import {
   addTransaction,
@@ -14,7 +14,6 @@ import firestore from "@react-native-firebase/firestore";
 import {
   applyPayoffSurplusToTarget,
   createTransactionId,
-  deriveIsPaid,
   getRemainingDebtsForSnowball,
   getVirtualPaymentsForCurrentPeriod,
   removeVirtualIdPortion,
@@ -22,7 +21,7 @@ import {
   type SurplusDisposition,
 } from "../util/util";
 import Loading from "./Loading";
-import { startOfDay, addMonths } from "date-fns";
+import { startOfDay } from "date-fns";
 import AddIncomeForm from "./Forms/AddIncomeForm";
 import { useDatabase } from "../context/DatabaseContext/useDatabase";
 import { useAuth } from "../context/AuthContext/useAuth";
@@ -48,6 +47,7 @@ import Debt from "../screens/Debt";
 import Settings from "../screens/Settings";
 import BudgetSettings from "../screens/budgets/BudgetSettings";
 import SpendCashForm from "./Forms/SpendCashForm";
+import Spacer from "./Spacer";
 
 export default function MainView() {
   const { user } = useAuth();
@@ -187,7 +187,6 @@ export default function MainView() {
     remainder: number = 0,
   ): Promise<Payment[]> {
     if (!user || !activeBudgetId) return updatedPayments;
-
     await addTransaction(
       {
         id: createTransactionId(user),
@@ -574,13 +573,13 @@ export default function MainView() {
   }
 
   async function addCashToEnvelope(optionalAmount: number | undefined) {
-    console.log("HEHEHEHEHEHEHE: ", optionalAmount, envelopeToEdit);
     const n = envelopes.find((e) => e.id === envelopeToEdit?.id);
     if (!n || (cashAmount <= 0 && !optionalAmount) || !user) return;
     setLoadingText("Filling Nvelope...");
     setShowLoading(true);
     const amountToUse = optionalAmount ?? cashAmount;
     const newEnvelopes = [...envelopes].map((e) => (e.id === n.id ? { ...n, total: n.total + amountToUse } : e));
+    console.log({amountToUse, newEnvelopes})
     await updateBudgetStateAndDBB(amountToUse * -1, activeBudgetId!, totalSpendingBudget, setTotalSpendingBudget);
     await editDatabaseWithTransaction({
       t: {
@@ -649,7 +648,7 @@ export default function MainView() {
               }}
             />
             <Btn
-              text="Go Back"
+              text="Cancel"
               color="red"
               onPress={() => {
                 setShowDeletePayment(false);
@@ -792,13 +791,13 @@ export default function MainView() {
       <View className="w-full text-center items-center flex-1 bg-my-white-light">
         {showLoading && <Loading text={loadingText} />}
         <DraxProvider>
-          <ScrollView className="w-full h-full" contentContainerClassName="items-center">
+          <ScrollView className="w-full h-full" contentContainerClassName="grow items-center">
             <Header
               handleAddCash={() => setIsAddingCash(true)}
               handleSpendCash={() => setIsSpendingCash(true)}
               showBudgetSettings={() => setShowBudgetSettings(true)}
             />
-            <View className="my-2" />
+            <Spacer h={2} />
 
             {!payDate && (
               <Pressable
@@ -837,7 +836,6 @@ export default function MainView() {
             )}
           </ScrollView>
         </DraxProvider>
-        <View className="my-4" />
         {content === "BILLS" && (
           <View className="mb-2 w-full">
             <Btn color="red" text="New Bill" h="h-[2.5rem] mb-2" onPress={() => setShowPaymentInputs(true)} />

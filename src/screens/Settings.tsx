@@ -217,7 +217,7 @@ export default function Settings() {
 
   return (
     <ScrollView className="w-full">
-      <View className="items-center justify-start py-4  bg-my-white-base mt-[3rem] ">
+      <View className="items-center justify-start py-4 mb-4  bg-my-white-base">
         <LogoutButton user={user!} onPress={handleLogOut} />
         {user && (
           <View className="w-full mt-4 h-fit">

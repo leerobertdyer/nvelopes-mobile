@@ -1,76 +1,110 @@
 import { Pressable, View } from "react-native";
-import MyIcon from "../MyIcon";
+import MyIcon, { MyIconType } from "../MyIcon";
 import { MyText } from "../MyText";
 import { Nvelope } from "../../types";
 
-interface INvelopeActionBtns {
-  onTake: (n: Nvelope) => void;
-  onAdd: (n: Nvelope) => void;
-  onEdit: (n: Nvelope) => void;
-  onDelete: (id: string) => void;
-  n: Nvelope;
+interface ActionBtnProps {
+  label: string;
+  icon: string;
+  className: string; // background color
+  onPress: () => void;
+  disabled?: boolean;
+  color?: string;
+  fill?: string;
+  strokeWidth?: number;
 }
 
-export default function NvelopeActionBtns({
-  n,
-  onTake,
-  onAdd,
-  onEdit,
-  onDelete,
-}: INvelopeActionBtns) {
+function ActionBtn({ label, icon, className, onPress, disabled, color = "white", fill, strokeWidth = 1 }: ActionBtnProps) {
   return (
-    <View className="flex-row w-full justify-center gap-4 items-center">
-      {/* TAKE from envelope */}
-      <Pressable
-        onPress={() => onTake(n)}
-        className="bg-[#9c6d00] border-2 border-my-black-dark rounded-lg p-[1px] h-[6rem] w-[6rem]"
-      >
-        <View className="flex-1 pt-2 justify-center items-center">
-          <MyIcon type={"TAKE"} />
-        </View>
-        <MyText className="text-sm w-full text-center text-my-white-light">
-          Take
-        </MyText>
-      </Pressable>
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      className={`${className} border-2 border-my-black-dark rounded-lg p-[1px] h-[6rem] w-[6rem] ${disabled ? "opacity-40" : ""}`}
+    >
+      <View className="flex-1 pt-2 justify-center items-center">
+        <MyIcon color={color} strokeWidth={strokeWidth} fill={fill} type={icon as MyIconType} />
+      </View>
+      <MyText className="text-sm w-full text-center text-my-white-light">{label}</MyText>
+    </Pressable>
+  );
+}
 
-      {/* ADD $ to envelope */}
-      <Pressable
-        onPress={() => onAdd(n)}
-        className="bg-my-green-dark border-2 border-my-black-dark rounded-lg p-[1px] h-[6rem] w-[6rem]"
-      >
-        <View className="flex-1 pt-2 justify-center items-center">
-          <MyIcon type={"CASH"} />
-        </View>
-        <MyText className="text-sm w-full text-center text-my-white-light">
-          Add
-        </MyText>
-      </Pressable>
-
-      {/* Edit envelope */}
-      <Pressable
-        onPress={() => onEdit(n)}
-        className="bg-my-blue-dark border-2 border-my-black-dark rounded-lg p-[1px] h-[6rem] w-[6rem]"
-      >
-        <View className="flex-1 pt-2 justify-center items-center">
-          <MyIcon type={"NVELOPE"} />
-        </View>
-        <MyText className="text-sm w-full text-center text-my-white-light">
-          Edit
-        </MyText>
-      </Pressable>
-
-      {/* Delete envelope */}
-      <Pressable
-        onPress={() => onDelete(n.id)}
-        className="bg-my-red-dark border-2 border-my-black-dark rounded-lg p-[1px] h-[6rem] w-[6rem]"
-      >
-        <View className="flex-1 pt-2 justify-center items-center">
-          <MyIcon type={"DELETE"} fill="white"/>
-        </View>
-        <MyText className="text-sm w-full text-center text-my-white-light">
-          Delete
-        </MyText>
-      </Pressable>
+interface INvelopeActionBtns {
+  n: Nvelope;
+  onTake?: () => void;
+  onAdd?: (n: Nvelope) => void;
+  onSpend?: () => void;
+  onSpendAll?: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}
+export default function NvelopeActionBtns({ n, onTake, onAdd, onSpend, onSpendAll, onEdit, onDelete }: INvelopeActionBtns) {
+  return (
+    <View className="w-full gap-8 items-center">
+      <View className="flex-row h-fit justify-center gap-4 items-center">
+        {onAdd && (
+          <ActionBtn
+            label="ADD"
+            icon="CASH"
+            strokeWidth={1}
+            color="white"
+            className="bg-my-green-dark"
+            onPress={() => onAdd(n)}
+          />
+        )}
+        {onTake && (
+          <ActionBtn
+            disabled={n.total - n.spent <= 0}
+            label="TAKE"
+            icon="TAKE"
+            className="bg-my-black-dark/40"
+            onPress={() => onTake()}
+          />
+        )}
+        {onSpend && (
+          <ActionBtn
+            disabled={n.total - n.spent <= 0}
+            label="SPEND"
+            icon="CASH"
+            color="white"
+            strokeWidth={1}
+            className="bg-my-red-dark"
+            onPress={() => onSpend()}
+          />
+        )}
+        {onSpendAll && (
+          <ActionBtn
+            disabled={n.total - n.spent <= 0}
+            label="SPEND ALL"
+            icon="CASH"
+            strokeWidth={2}
+            className="bg-[#995e00]"
+            onPress={() => onSpendAll()}
+          />
+        )}
+        {onEdit && (
+          <ActionBtn
+            label="EDIT"
+            icon="EDIT"
+            color="white"
+            fill="none"
+            strokeWidth={2}
+            className="bg-[#995e00]"
+            onPress={() => onEdit()}
+          />
+        )}
+        {onDelete && (
+          <ActionBtn
+            label="DELETE"
+            icon="DELETE"
+            strokeWidth={22}
+            fill="none"
+            color="white"
+            className="bg-my-red-dark"
+            onPress={() => onDelete()}
+          />
+        )}
+      </View>
     </View>
   );
 }
