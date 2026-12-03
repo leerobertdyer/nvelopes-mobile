@@ -37,8 +37,18 @@ interface INvelopeActionBtns {
   onSpendAll?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  onBack?: () => void;
 }
-export default function NvelopeActionBtns({ n, onTake, onAdd, onSpend, onSpendAll, onEdit, onDelete }: INvelopeActionBtns) {
+export default function NvelopeActionBtns({
+  n,
+  onTake,
+  onAdd,
+  onSpend,
+  onSpendAll,
+  onEdit,
+  onDelete,
+  onBack,
+}: INvelopeActionBtns) {
   return (
     <View className="w-full gap-8 items-center">
       <View className="flex-row h-fit justify-center gap-4 items-center">
@@ -54,13 +64,13 @@ export default function NvelopeActionBtns({ n, onTake, onAdd, onSpend, onSpendAl
         )}
         {onSpend && (
           <ActionBtn
-          disabled={n.total - n.spent <= 0}
-          label="SPEND"
-          icon="CASH"
-          color="white"
-          strokeWidth={1}
-          className="bg-my-red-dark"
-          onPress={() => onSpend()}
+            disabled={n.total - n.spent <= 0}
+            label="SPEND"
+            icon="CASH"
+            color="white"
+            strokeWidth={1}
+            className="bg-my-red-dark"
+            onPress={() => onSpend()}
           />
         )}
         {onTake && (
@@ -80,6 +90,17 @@ export default function NvelopeActionBtns({ n, onTake, onAdd, onSpend, onSpendAl
             strokeWidth={2}
             className="bg-[#995e00]"
             onPress={() => onSpendAll()}
+          />
+        )}
+        {onBack && (
+          <ActionBtn
+            label="BACK"
+            icon="BACK"
+            color="white"
+            fill="white"
+            strokeWidth={2}
+            className="bg-my-black-light items-center justify-center"
+            onPress={onBack}
           />
         )}
         {onEdit && (

@@ -152,7 +152,7 @@ export default function BigEnvelope({
   return (
     <Modal>
       <View className="bg-my-white-light h-full">
-        <View className="w-full items-center mt-[7rem] p-4 gap-2 bg-my-white-dark/70">
+        <View className="w-full items-center mt-[4rem] p-4 gap-2 bg-my-white-dark/70">
           <FontAwesome name="envelope-open" size={50} color="#FFF" />
           <MyText className="text-my-black-dark text-center text-3xl">{envelope.name}</MyText>
         </View>
@@ -180,23 +180,14 @@ export default function BigEnvelope({
               <MyText className="text-center text-my-blue-dark underline">Show Transactions</MyText>
             </Pressable>
           </View>
+
+          <NvelopeActionBtns
+            onBack={handleBack}
+            onEdit={() => handleSetupEdit(envelope)}
+            onDelete={() => handleDeleteEnvelope(envelope.id)}
+            n={envelope}
+          />
         </View>
-        <BottomIcon
-          kind="EDIT"
-          right={170}
-          strokeWidth={2}
-          stroke="#242424"
-          fill="none"
-          onPress={() => handleSetupEdit(envelope)}
-        />
-        <BottomIcon
-          kind="DELETE"
-          stroke="#ad0241"
-          strokeWidth={25}
-          fill="none"
-          onPress={() => handleDeleteEnvelope(envelope.id)}
-        />
-        <BackButton onBack={handleBack} />
       </View>
     </Modal>
   );
