@@ -1,6 +1,6 @@
 import { useState } from "react";
 import MoneyInput from "./MoneyInput";
-import { Modal, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import RadioBtn from "../Buttons/RadioBtn";
 import { Picker } from "@react-native-picker/picker";
 import Btn from "../Buttons/Btn";
@@ -33,9 +33,8 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
   }
 
   return (
-    <Modal onRequestClose={handleClose}>
-      <View className="flex-1 w-full bg-my-white-light">
-        <NvelopeHeader
+    <View className="flex-1 w-full bg-my-white-light">
+      <NvelopeHeader
           envelope={envelope}
           subtitle={isGiving ? "Give to Nvelope" : "Take to Budget"}
           envelopeDelta={-amountToGiveOrTake}
@@ -125,7 +124,6 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
           <Spacer h={1} />
           <NvelopeActionBtns n={envelope} onBack={handleClose} />
         </ScrollView>
-      </View>
-    </Modal>
+    </View>
   );
 }

@@ -45,26 +45,7 @@ export default function Nvelopes() {
     if (ok) setIsAdding(false);
   }
 
-  if (loadingText) return <Loading text={loadingText} />;
-
-  if (isAdding) {
-    return (
-      <Modal onRequestClose={() => setIsAdding(false)}>
-        <MainEnvelope
-          kind="addEnvelope"
-          envelope={emptyEnvelope}
-          handleSaveEnvelope={handleSaveNewEnvelope}
-          handleBack={() => setIsAdding(false)}
-        />
-      </Modal>
-    );
-  }
-
-  if (selectedEnvelope) {
-    return <BigEnvelope envelope={selectedEnvelope} handleBack={() => setSelectedEnvelopeId(null)} />;
-  }
-
-  const nvelopesTotal = envelopes.reduce((acc, n) => (n.total - n.spent) + acc, 0)
+  const nvelopesTotal = envelopes.reduce((acc, n) => n.total - n.spent + acc, 0);
 
   return (
     <View className="justify-between items-center w-full flex-1 my-4">
@@ -80,6 +61,23 @@ export default function Nvelopes() {
         />
       )}
       <Btn color="blue" text="New Nvelope" h="h-[2.5rem]" onPress={() => setIsAdding(true)} />
+
+      {isAdding && (
+        <Modal onRequestClose={() => setIsAdding(false)}>
+          {loadingText ? (
+            <Loading text={loadingText} asModal={false} />
+          ) : (
+            <MainEnvelope
+              kind="addEnvelope"
+              envelope={emptyEnvelope}
+              handleSaveEnvelope={handleSaveNewEnvelope}
+              handleBack={() => setIsAdding(false)}
+            />
+          )}
+        </Modal>
+      )}
+
+      {selectedEnvelope && <BigEnvelope envelope={selectedEnvelope} handleBack={() => setSelectedEnvelopeId(null)} />}
     </View>
   );
 }

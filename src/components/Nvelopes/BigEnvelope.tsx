@@ -86,11 +86,11 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
     if (ok) handleBack();
   }
 
-  if (loadingText) return <Loading text={loadingText} />;
+  function renderContent() {
+    if (loadingText) return <Loading text={loadingText} asModal={false} />;
 
-  if (activeView === "transactions")
-    return (
-      <Modal onRequestClose={returnToEnvelope}>
+    if (activeView === "transactions") {
+      return (
         <View className="bg-my-white-light w-full h-full">
           <View className="h-fit max-h-[45rem] m-auto w-[90%] justify-center items-center border-2 rounded-md">
             <MyText className="text-3xl bg-white w-full text-center rounded-t-md">{envelope.name.toUpperCase()}</MyText>
@@ -101,12 +101,11 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
           </View>
           <BackButton onBack={returnToEnvelope} />
         </View>
-      </Modal>
-    );
+      );
+    }
 
-  if (activeView === "spend")
-    return (
-      <Modal onRequestClose={returnToEnvelope}>
+    if (activeView === "spend") {
+      return (
         <View className="flex-1 w-full bg-my-white-light">
           <NvelopeHeader envelope={envelope} subtitle="Spend" envelopeDelta={-amount} />
 
@@ -140,36 +139,35 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
             <NvelopeActionBtns n={envelope} onBack={returnToEnvelope} />
           </ScrollView>
         </View>
-      </Modal>
-    );
+      );
+    }
 
-  if (activeView === "add")
-    return <AddCashToEnvelopeForm envelope={envelope} addCashToEnvelope={handleAddCash} handleBack={returnToEnvelope} />;
+    if (activeView === "add") {
+      return <AddCashToEnvelopeForm envelope={envelope} addCashToEnvelope={handleAddCash} handleBack={returnToEnvelope} />;
+    }
 
-  if (activeView === "take")
+    if (activeView === "take") {
+      return (
+        <GiveAndTake
+          envelope={envelope}
+          handleBack={returnToEnvelope}
+          takeFromEnvelope={handleTakeFromEnvelope}
+          takeAndGive={handleTakeAndGive}
+        />
+      );
+    }
+
+    if (activeView === "edit") {
+      return <MainEnvelope kind="editEnvelope" envelope={envelope} editEnvelope={handleEdit} handleBack={returnToEnvelope} />;
+    }
+
+    if (activeView === "delete") {
+      return (
+        <MainEnvelope kind="deleteEnvelope" envelope={envelope} handleBack={returnToEnvelope} handleDeleteEnvelope={handleDelete} />
+      );
+    }
+
     return (
-      <GiveAndTake
-        envelope={envelope}
-        handleBack={returnToEnvelope}
-        takeFromEnvelope={handleTakeFromEnvelope}
-        takeAndGive={handleTakeAndGive}
-      />
-    );
-
-  if (activeView === "edit")
-    return (
-      <Modal onRequestClose={returnToEnvelope}>
-        <MainEnvelope kind="editEnvelope" envelope={envelope} editEnvelope={handleEdit} handleBack={returnToEnvelope} />
-      </Modal>
-    );
-
-  if (activeView === "delete")
-    return (
-      <MainEnvelope kind="deleteEnvelope" envelope={envelope} handleBack={returnToEnvelope} handleDeleteEnvelope={handleDelete} />
-    );
-
-  return (
-    <Modal onRequestClose={handleBack}>
       <View className="flex-1 w-full bg-my-white-light">
         <NvelopeHeader envelope={envelope} />
 
@@ -200,6 +198,12 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
           />
         </View>
       </View>
+    );
+  }
+
+  return (
+    <Modal onRequestClose={activeView === "main" ? handleBack : returnToEnvelope}>
+      {renderContent()}
     </Modal>
   );
 }

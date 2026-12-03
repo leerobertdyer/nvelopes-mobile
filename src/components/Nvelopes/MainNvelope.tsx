@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import { Modal, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Nvelope } from "../../types";
 import NvelopeCalculator from "./NvelopeCalculator";
 import EnvelopeForm from "../Forms/EnvelopeForm";
@@ -74,27 +74,25 @@ export default function MainEnvelope({
   switch (kind) {
     case "deleteEnvelope":
       return (
-        <Modal onRequestClose={handleBack}>
-          <View className="w-full h-screen bg-my-black-dark items-center justify-center">
-            <View className="p-4 gap-2 w-screen h-[50%] m-auto justify-center items-center ">
-              <MyText className="p-4 rounded-md text-my-white-light w-full text-center">
-                Are you sure you want to delete "{envelope.name}"?
-              </MyText>
-              <View className="w-full h-fit rounded-md justify-center items-center gap-2">
-                <Btn
-                  text="Delete"
-                  onPress={() => handleDeleteEnvelope?.()}
-                  color="gold"
-                />
-                <Btn
-                  text="Go Back"
-                  onPress={() => handleBack?.()}
-                  color="red"
-                />
-              </View>
+        <View className="w-full h-screen bg-my-black-dark items-center justify-center">
+          <View className="p-4 gap-2 w-screen h-[50%] m-auto justify-center items-center ">
+            <MyText className="p-4 rounded-md text-my-white-light w-full text-center">
+              Are you sure you want to delete "{envelope.name}"?
+            </MyText>
+            <View className="w-full h-fit rounded-md justify-center items-center gap-2">
+              <Btn
+                text="Delete"
+                onPress={() => handleDeleteEnvelope?.()}
+                color="gold"
+              />
+              <Btn
+                text="Go Back"
+                onPress={() => handleBack?.()}
+                color="red"
+              />
             </View>
           </View>
-        </Modal>
+        </View>
       );
     case "spendingEnvelope":
       return (
