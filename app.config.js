@@ -8,7 +8,7 @@ export default {
     name: IS_DEV ? "Nvelopes (Dev)" : "Nvelopes",
     slug: "nvelopes",
     scheme: IS_DEV ? "nvelopes-dev" : "nvelopes",
-    version: "1.0.1",
+    version: "1.0.2",
     orientation: "portrait",
     icon: "./src/assets/icon.png",
     newArchEnabled: true,
