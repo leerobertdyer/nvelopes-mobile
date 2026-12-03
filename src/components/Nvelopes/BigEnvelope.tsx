@@ -1,7 +1,6 @@
-import { Modal, Pressable, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import Btn from "../Buttons/Btn";
 import { Nvelope, NvelopesTransaction } from "../../types";
-import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { MyText } from "../MyText";
 import { useEffect, useState } from "react";
 import { useBudget } from "../../context/BudgetContext/useBudget";
@@ -15,6 +14,7 @@ import MoneyInput from "../Payments/MoneyInput";
 import AddCashToEnvelopeForm from "../Forms/AddCashToEnvelopeForm";
 import GiveAndTake from "../Payments/GiveAndTake";
 import MainEnvelope from "./MainNvelope";
+import NvelopeHeader from "./NvelopeHeader";
 import { useEnvelopeActions } from "../../hooks/useEnvelopeActions";
 
 type BigEnvelopeView = "main" | "spend" | "add" | "take" | "edit" | "delete" | "transactions";
@@ -107,29 +107,38 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   if (activeView === "spend")
     return (
       <Modal onRequestClose={returnToEnvelope}>
-        <View className="bg-my-white-light w-full h-full justify-end pb-[10rem]">
-          <View className="h-fit w-full justify-center items-center gap-2">
-            <MyText className="text-lg">
-              Spend From <MyText className="text-2xl text-my-black-dark underline">{envelope.name.toUpperCase()}</MyText>
-            </MyText>
-            <View className="bg-my-blue-dark p-8 rounded-md w-[90%] mb-4">
+        <View className="flex-1 w-full bg-my-white-light">
+          <NvelopeHeader envelope={envelope} subtitle="Spend" envelopeDelta={-amount} />
+
+          <ScrollView
+            className="flex-1 w-full"
+            contentContainerClassName="flex-grow justify-center items-center px-4 pb-8 gap-4"
+            keyboardShouldPersistTaps="handled"
+          >
+            <View
+              className={`${envelopeRemainder - amount < 0 ? "bg-my-red-dark" : "bg-my-blue-dark"} w-[90%] rounded-md p-6`}
+            >
               <MoneyInput value={amount} onChange={(n) => setAmount(n)} />
             </View>
-            <Btn
-              color="green"
-              disabled={amount === 0}
-              text={amount ? `Spend ${amount.toFixed(2)}` : "Spend"}
-              onPress={() => handleSpend(false)}
-            />
-            <Btn
-              color="gold"
-              disabled={envelopeRemainder <= 0}
-              text={`Spend all $${envelopeRemainder.toFixed(2)}`}
-              onPress={() => handleSpend(true)}
-            />
-          </View>
-          <Spacer h={3} />
-          <NvelopeActionBtns n={envelope} onBack={returnToEnvelope} />
+
+            <View className="w-full items-center gap-2">
+              <Btn
+                color="green"
+                disabled={amount <= 0}
+                text={amount > 0 ? `Spend $${amount.toFixed(2)}` : "Spend"}
+                onPress={() => handleSpend(false)}
+              />
+              <Btn
+                color="gold"
+                disabled={envelopeRemainder <= 0}
+                text={`Spend all $${envelopeRemainder.toFixed(2)}`}
+                onPress={() => handleSpend(true)}
+              />
+            </View>
+
+            <Spacer h={2} />
+            <NvelopeActionBtns n={envelope} onBack={returnToEnvelope} />
+          </ScrollView>
         </View>
       </Modal>
     );
@@ -161,21 +170,12 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
 
   return (
     <Modal onRequestClose={handleBack}>
-      <View className="bg-my-white-light h-full">
-        <View className="w-full items-center mt-[4rem] p-4 gap-2 bg-my-white-dark/70">
-          <FontAwesome name="envelope-open" size={50} color="#FFF" />
-          <MyText className="text-my-black-dark text-center text-3xl">{envelope.name}</MyText>
-        </View>
-        <View className="w-fit gap-2 justify-center flex-row itmes-center bg-my-black-light">
-          <MyText className="text-my-white-light">Remainder: </MyText>
-          <MyText className={`${envelopeRemainder < 0 ? "text-my-red-dark" : "text-my-white-light"} text-center text-s`}>
-            ${envelopeRemainder.toFixed(2)}
-          </MyText>
-        </View>
-        <View className="h-fit w-full justify-center items-center py-12 gap-8 flex-1">
-          <View className="w-full items-center justify-start gap-4">
+      <View className="flex-1 w-full bg-my-white-light">
+        <NvelopeHeader envelope={envelope} />
+
+        <View className="flex-1 w-full justify-center items-center px-4 pb-8 gap-6">
+          <View className="w-full items-center gap-4">
             <View className="w-[24rem] items-center justify-center gap-2 bg-my-blue-dark/80 p-8 rounded-md">
-              <Spacer h={1} />
               <NvelopeActionBtns
                 onSpend={() => {
                   setAmount(0);
@@ -191,7 +191,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
               <MyText className="text-center text-my-blue-dark underline">Show Transactions</MyText>
             </Pressable>
           </View>
-          <Spacer h={2} />
+
           <NvelopeActionBtns
             onBack={handleBack}
             onEdit={() => setActiveView("edit")}

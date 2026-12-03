@@ -6,6 +6,7 @@ import MoneyInput from "../Payments/MoneyInput";
 import { MyText } from "../MyText";
 import Btn from "../Buttons/Btn";
 import NvelopeActionBtns from "../Buttons/NvelopeActionBtns";
+import NvelopeHeader from "../Nvelopes/NvelopeHeader";
 
 interface IProps {
   newEnvelopeName: string;
@@ -37,13 +38,19 @@ export default function EnvelopeForm(props: IProps) {
   } = props;
 
   return (
-    <ScrollView className="w-full h-full bg-my-white-light" contentContainerClassName="items-center justify-center min-h-full">
-      <View className="w-full gap-4">
-        <View className="w-full bg-my-blue-dark h-fit items-center justify-center p-6 gap-4 m-auto">
-          <MyText className="text-my-white-dark p-2 text-3xl text-center w-full">
-            {isEditing ? "Edit Nvelope" : "Add New Nvelope"}
-          </MyText>
-          <View className="w-full gap-4">
+    <View className="flex-1 w-full bg-my-white-light">
+      {isEditing && envelope && <NvelopeHeader envelope={envelope} subtitle="Edit" />}
+      <ScrollView
+        className="flex-1 w-full"
+        contentContainerClassName="flex-grow items-center justify-center px-4 pb-8"
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="w-full items-center gap-4">
+          <View className="w-[95%] rounded-md bg-my-blue-dark h-fit items-center justify-center p-6 gap-4">
+            {!isEditing && (
+              <MyText className="text-my-white-dark p-2 text-3xl text-center w-full">Add New Nvelope</MyText>
+            )}
+            <View className="w-full gap-4">
             <Input
               id="newEnvelopeName"
               label="What is your nvelope for?"
@@ -104,10 +111,11 @@ export default function EnvelopeForm(props: IProps) {
                 text="Save"
               />
             )}
+            </View>
           </View>
+          {handleBack && <NvelopeActionBtns n={envelope} onBack={handleBack} />}
         </View>
-        {handleBack && <NvelopeActionBtns n={envelope} onBack={handleBack} />}
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
