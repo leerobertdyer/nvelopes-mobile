@@ -73,7 +73,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
 
   async function handleTakeAndGive(targetEnvelope: Nvelope, amountToGive: number) {
     const ok = await takeAndGive(envelope, targetEnvelope, amountToGive);
-    if (ok) returnToEnvelope();
+    if (ok) handleBack();
   }
 
   async function handleEdit(updated: Nvelope, isSpending: boolean, spendDesc?: string, spendAmount?: number) {
@@ -124,7 +124,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
             <View className="w-full items-center gap-2">
               <Btn
                 color="green"
-                disabled={amount <= 0}
+                disabled={amount <= 0 || amount > envelopeRemainder}
                 text={amount > 0 ? `Spend $${amount.toFixed(2)}` : "Spend"}
                 onPress={() => handleSpend(false)}
               />
