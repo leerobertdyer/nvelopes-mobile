@@ -52,6 +52,17 @@ export default function NvelopeActionBtns({ n, onTake, onAdd, onSpend, onSpendAl
             onPress={() => onAdd(n)}
           />
         )}
+        {onSpend && (
+          <ActionBtn
+          disabled={n.total - n.spent <= 0}
+          label="SPEND"
+          icon="CASH"
+          color="white"
+          strokeWidth={1}
+          className="bg-my-red-dark"
+          onPress={() => onSpend()}
+          />
+        )}
         {onTake && (
           <ActionBtn
             disabled={n.total - n.spent <= 0}
@@ -59,17 +70,6 @@ export default function NvelopeActionBtns({ n, onTake, onAdd, onSpend, onSpendAl
             icon="TAKE"
             className="bg-my-black-dark/40"
             onPress={() => onTake()}
-          />
-        )}
-        {onSpend && (
-          <ActionBtn
-            disabled={n.total - n.spent <= 0}
-            label="SPEND"
-            icon="CASH"
-            color="white"
-            strokeWidth={1}
-            className="bg-my-red-dark"
-            onPress={() => onSpend()}
           />
         )}
         {onSpendAll && (

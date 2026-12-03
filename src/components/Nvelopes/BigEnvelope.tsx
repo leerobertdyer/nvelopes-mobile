@@ -140,7 +140,7 @@ export default function BigEnvelope({
             <Btn
               color="gold"
               disabled={envelope.total - envelope.spent <= 0}
-              text={`Spend $${(envelope.total - envelope.spent).toFixed(2)}`}
+              text={`Spend all $${(envelope.total - envelope.spent).toFixed(2)}`}
               onPress={() => handleSpend(true)}
             />
           </View>
