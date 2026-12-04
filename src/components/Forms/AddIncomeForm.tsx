@@ -61,16 +61,14 @@ export default function AddIncomeForm({
             onChange={(e) => setCashName(e)}
             placeholder="Income source (optional)"
           />
-          <View className="w-full rounded-md border-2 border-my-black-dark bg-white p-4">
-            <MoneyInput
-              surface="light"
-              label=""
-              id="newCashAmount"
-              placeholder="Amount to add"
-              value={cashAmount}
-              onChange={setCashAmount}
-            />
-          </View>
+          <MoneyInput
+            surface="light"
+            label=""
+            id="newCashAmount"
+            placeholder="Amount to add"
+            value={cashAmount}
+            onChange={setCashAmount}
+          />
         </View>
         {cashAmount > 0 && <Btn text={`Add $${cashAmount.toFixed(2)}`} onPress={handleSave} color="gold" />}
         <Spacer h={2} />
