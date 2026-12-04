@@ -51,7 +51,7 @@ export default function ChangePayScheduleModal({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <ScrollView
         className="flex-1 bg-my-white-light"
-        contentContainerClassName="px-[5%] py-8 gap-4"
+        contentContainerClassName="px-[5%] py-8 mt-[9rem] gap-4 justify-center"
         keyboardShouldPersistTaps="handled"
       >
         <MyText className="text-xl font-bold text-my-black-dark text-center">Change schedule</MyText>

@@ -529,7 +529,7 @@ export default function MainView() {
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
           >
-            {content !== "DEBT" && (
+            {content !== "DEBT" && content !== "SETTINGS" && (
               <>
                 <Header
                   handleAddCash={() => setIsAddingCash(true)}
