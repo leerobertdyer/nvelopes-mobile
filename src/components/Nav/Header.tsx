@@ -54,15 +54,23 @@ export default function Header({ handleAddCash, handleSpendCash }: { handleSpend
     );
   }
 
+  function CashButtonBadge({ sign }: { sign: "+" | "−" }) {
+    return (
+      <View className="absolute -top-1.5 -right-1.5 h-[1.1rem] min-w-[1.1rem] px-0.5 rounded-full border border-my-black-dark bg-my-white-light items-center justify-center">
+        <MyText className="text-[11px] font-bold text-my-black-dark leading-none">{sign}</MyText>
+      </View>
+    );
+  }
+
   function AddCash() {
     return (
       <Pressable
         onPress={handleAddCash}
-        className="bg-my-green-light border-2 border-my-black-dark rounded-lg h-[3.25rem] w-[3.25rem] justify-center items-center"
+        className="relative bg-my-green-light border-2 border-my-black-dark rounded-lg p-[1px] h-[3.25rem] w-[3.25rem] justify-center items-center"
         accessibilityLabel="Add cash to budget"
       >
-        <MyText className="text-lg font-bold text-my-black-dark leading-none -mb-0.5">+</MyText>
-        <MyIcon type={"CASH"} size={22} strokeWidth={5} />
+        <CashButtonBadge sign="+" />
+        <MyIcon type={"CASH"} size={30} strokeWidth={6} />
       </Pressable>
     );
   }
@@ -71,11 +79,11 @@ export default function Header({ handleAddCash, handleSpendCash }: { handleSpend
     return (
       <Pressable
         onPress={handleSpendCash}
-        className="bg-my-red-light border-2 border-my-black-dark rounded-lg h-[3.25rem] w-[3.25rem] justify-center items-center"
+        className="relative bg-my-red-light border-2 border-my-black-dark rounded-lg p-[1px] h-[3.25rem] w-[3.25rem] justify-center items-center"
         accessibilityLabel="Spend cash from budget"
       >
-        <MyText className="text-lg font-bold text-my-black-dark leading-none -mb-0.5">−</MyText>
-        <MyIcon type={"CASH"} size={22} strokeWidth={5} />
+        <CashButtonBadge sign="−" />
+        <MyIcon type={"CASH"} size={30} strokeWidth={6} />
       </Pressable>
     );
   }
