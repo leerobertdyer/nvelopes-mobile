@@ -16,8 +16,9 @@ import GiveAndTake from "../Payments/GiveAndTake";
 import MainEnvelope from "./MainNvelope";
 import NvelopeHeader from "./NvelopeHeader";
 import { useEnvelopeActions } from "../../hooks/useEnvelopeActions";
+import ConfirmOverlay from "../ConfirmOverlay";
 
-type BigEnvelopeView = "main" | "spend" | "add" | "take" | "edit" | "delete" | "transactions";
+type BigEnvelopeView = "main" | "spend" | "add" | "take" | "edit" | "delete" | "clear" | "transactions";
 
 interface IBigEnvelope {
   handleBack: () => void;
@@ -26,8 +27,16 @@ interface IBigEnvelope {
 
 export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   const { activeBudgetId } = useBudget();
-  const { loadingText, spendFromEnvelope, addCashToEnvelope, editEnvelope, deleteEnvelope, takeFromEnvelope, takeAndGive } =
-    useEnvelopeActions();
+  const {
+    loadingText,
+    spendFromEnvelope,
+    addCashToEnvelope,
+    editEnvelope,
+    deleteEnvelope,
+    takeFromEnvelope,
+    takeAndGive,
+    clearEnvelope,
+  } = useEnvelopeActions();
 
   const [activeView, setActiveView] = useState<BigEnvelopeView>("main");
   const [transactions, setTransactions] = useState<NvelopesTransaction[]>([]);
@@ -83,6 +92,11 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
 
   async function handleDelete() {
     const ok = await deleteEnvelope(envelope);
+    if (ok) handleBack();
+  }
+
+  async function handleClear() {
+    const ok = await clearEnvelope(envelope);
     if (ok) handleBack();
   }
 
@@ -167,6 +181,23 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
       );
     }
 
+    if (activeView === "clear") {
+      return (
+        <View className="flex-1 w-full bg-my-white-light items-center justify-center p-4">
+          <ConfirmOverlay variant="screen" borderClassName="border-my-black-dark">
+            <MyText className="text-my-black-dark text-center text-lg font-bold">Clear &quot;{envelope.name}&quot;?</MyText>
+            <MyText className="text-my-black-dark text-center text-sm">
+              Set total and spent to <MyText className="font-bold">$0.00</MyText>. Available budget stays the same.
+            </MyText>
+            <View className="gap-2 items-center justify-center w-full mt-1">
+              <Btn color="gold" w="w-full" h="h-[3.25rem]" text="Clear" onPress={handleClear} />
+              <Btn color="red" w="w-full" h="h-[3.25rem]" text="Go Back" onPress={returnToEnvelope} />
+            </View>
+          </ConfirmOverlay>
+        </View>
+      );
+    }
+
     return (
       <View className="flex-1 w-full bg-my-white-light">
         <NvelopeHeader envelope={envelope} />
@@ -192,6 +223,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
 
           <ActionButtonBar
             onBack={handleBack}
+            onClear={() => setActiveView("clear")}
             onEdit={() => setActiveView("edit")}
             onDelete={() => setActiveView("delete")}
             n={envelope}

@@ -17,6 +17,7 @@ import Btn from "../Buttons/Btn";
 import MainEnvelope from "./MainNvelope";
 import { useEnvelopeActions } from "../../hooks/useEnvelopeActions";
 import { MyText } from "../MyText";
+import NvelopesActionStrip from "./NvelopesActionStrip";
 
 const emptyEnvelope: Nvelope = {
   id: "",
@@ -29,7 +30,8 @@ export default function Nvelopes() {
   const { envelopes, setEnvelopes } = useDatabase();
   const { activeBudgetId, budgets } = useBudget();
   const activeBudgetName = budgets.find((b) => b.id === activeBudgetId)?.name ?? "Budget";
-  const { loadingText, saveNewEnvelope } = useEnvelopeActions();
+  const { loadingText, saveNewEnvelope, resetAllEnvelopeAmounts, takeAllUnspentFromEnvelopes } =
+    useEnvelopeActions();
 
   const [selectedEnvelopeId, setSelectedEnvelopeId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
@@ -59,6 +61,12 @@ export default function Nvelopes() {
           <MyText className="text-lg font-bold text-my-green-light">${nvelopesTotal.toFixed(2)}</MyText>
         </View>
       </View>
+      <NvelopesActionStrip
+        hasEnvelopes={envelopes.length > 0}
+        unspentTotal={nvelopesTotal}
+        onResetAll={resetAllEnvelopeAmounts}
+        onTakeAll={takeAllUnspentFromEnvelopes}
+      />
       {envelopes.length > 0 && (
         <DraggableNvelope
           onReorder={handleReorderNvelopes}

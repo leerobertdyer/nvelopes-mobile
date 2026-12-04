@@ -231,6 +231,119 @@ export function useEnvelopeActions() {
     }
   }
 
+  async function resetAllEnvelopeAmounts(): Promise<boolean> {
+    if (!user || !activeBudgetId) return false;
+    const hasAmounts = envelopes.some((e) => e.total !== 0 || e.spent !== 0);
+    if (!hasAmounts) {
+      Toast.show({ type: "info", text1: "Nvelopes are already empty" });
+      return false;
+    }
+    setLoadingText("Resetting nvelopes...");
+    const newEnvelopes = envelopes.map((e) => ({ ...e, total: 0, spent: 0 }));
+    setEnvelopes(newEnvelopes);
+    try {
+      await editDatabaseWithTransaction({
+        t: {
+          id: createTransactionId(user),
+          type: "RESET",
+          description: "Reset all nvelope amounts to $0",
+          createdAt: firestore.Timestamp.now(),
+          createdBy: user.email ?? user.uid,
+        },
+        budgetId: activeBudgetId,
+        func: () => editEnvelopes(newEnvelopes, activeBudgetId),
+      });
+      Toast.show({ type: "success", text1: "Nvelopes reset" });
+      return true;
+    } catch (error) {
+      console.error("Error resetting nvelopes:", error);
+      setEnvelopes(envelopes);
+      Toast.show({ type: "error", text1: "Failed to reset nvelopes" });
+      return false;
+    } finally {
+      setLoadingText("");
+    }
+  }
+
+  async function takeAllUnspentFromEnvelopes(): Promise<boolean> {
+    if (!user || !activeBudgetId) return false;
+    const totalUnspent = roundDollars(
+      envelopes.reduce((acc, e) => acc + Math.max(0, e.total - e.spent), 0),
+    );
+    if (totalUnspent <= 0) {
+      Toast.show({ type: "info", text1: "No unspent funds in nvelopes" });
+      return false;
+    }
+    setLoadingText("Taking from nvelopes...");
+    const newEnvelopes = envelopes.map((e) => ({ ...e, total: e.spent }));
+    const newBudget = roundDollars(totalSpendingBudget + totalUnspent);
+    setEnvelopes(newEnvelopes);
+    setTotalSpendingBudget(newBudget);
+    try {
+      await editDatabaseWithTransaction({
+        t: {
+          id: createTransactionId(user),
+          type: "TAKE",
+          description: `Put $${totalUnspent.toFixed(2)} unspent from all nvelopes back into available funds`,
+          amount: totalUnspent,
+          createdAt: firestore.Timestamp.now(),
+          createdBy: user.email ?? user.uid,
+        },
+        budgetId: activeBudgetId,
+        func: async () => {
+          await editEnvelopes(newEnvelopes, activeBudgetId);
+          await editTotalSpendingBudget(newBudget, activeBudgetId);
+        },
+      });
+      Toast.show({ type: "success", text1: "Unspent funds moved to budget" });
+      return true;
+    } catch (error) {
+      console.error("Error taking from all nvelopes:", error);
+      setEnvelopes(envelopes);
+      setTotalSpendingBudget(totalSpendingBudget);
+      Toast.show({ type: "error", text1: "Failed to take from nvelopes" });
+      return false;
+    } finally {
+      setLoadingText("");
+    }
+  }
+
+  async function clearEnvelope(envelope: Nvelope): Promise<boolean> {
+    if (!user || !activeBudgetId) return false;
+    if (envelope.total === 0 && envelope.spent === 0) {
+      Toast.show({ type: "info", text1: "Nvelope is already cleared" });
+      return false;
+    }
+    setLoadingText("Clearing nvelope...");
+    const newEnvelopes = envelopes.map((e) =>
+      e.id === envelope.id ? { ...e, total: 0, spent: 0 } : e,
+    );
+    setEnvelopes(newEnvelopes);
+    try {
+      await editDatabaseWithTransaction({
+        t: {
+          id: createTransactionId(user),
+          type: "RESET",
+          description: `Cleared nvelope ${envelope.name}`,
+          nvelopeOrPaymentId: envelope.id,
+          createdAt: firestore.Timestamp.now(),
+          createdBy: user.email ?? user.uid,
+        },
+        budgetId: activeBudgetId,
+        func: () => editEnvelopes(newEnvelopes, activeBudgetId),
+      });
+      Toast.show({ type: "success", text1: `${envelope.name} cleared` });
+      return true;
+    } catch (error) {
+      console.error("Error clearing envelope:", error);
+      setEnvelopes(envelopes);
+      Toast.show({ type: "error", text1: "Failed to clear nvelope" });
+      return false;
+    } finally {
+      setLoadingText("");
+    }
+  }
+
   async function takeAndGive(sourceEnvelope: Nvelope, targetEnvelope: Nvelope, amount: number): Promise<boolean> {
     if (!targetEnvelope || amount <= 0 || !user || !activeBudgetId) return false;
     setLoadingText("Moving funds...");
@@ -285,5 +398,8 @@ export function useEnvelopeActions() {
     deleteEnvelope,
     takeFromEnvelope,
     takeAndGive,
+    resetAllEnvelopeAmounts,
+    takeAllUnspentFromEnvelopes,
+    clearEnvelope,
   };
 }

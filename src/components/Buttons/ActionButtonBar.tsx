@@ -57,6 +57,7 @@ export interface ActionButtonBarProps {
   onSpendAll?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  onClear?: () => void;
   onBack?: () => void;
 }
 
@@ -72,6 +73,7 @@ export default function ActionButtonBar({
   onSpendAll,
   onEdit,
   onDelete,
+  onClear,
   onBack,
 }: ActionButtonBarProps) {
   const compact = variant === "toolbar";
@@ -100,6 +102,16 @@ export default function ActionButtonBar({
           strokeWidth={isPaid ? 0 : 0.5}
           compact={compact}
           onPress={onTogglePaid}
+        />
+      )}
+      {onClear && (
+        <ActionBtn
+          label="CLEAR"
+          icon="RESET"
+          strokeWidth={2}
+          className="bg-my-black-dark/70"
+          compact={compact}
+          onPress={onClear}
         />
       )}
       {onExtra && <ActionBtn label="EXTRA" icon="CASH" className="bg-my-blue-dark" compact={compact} onPress={onExtra} />}
