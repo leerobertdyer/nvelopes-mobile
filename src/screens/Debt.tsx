@@ -8,11 +8,10 @@ import Toast from "react-native-toast-message";
 import Loading from "../components/Loading";
 import CongratsPaidOffModal from "../components/Payments/CongratsPaidOffModal";
 import ExtraPaymentModal from "../components/Payments/ExtraPaymentModal";
-import PaymentRowActionBar from "../components/Payments/PaymentRowActionBar";
+import ActionButtonBar from "../components/Buttons/ActionButtonBar";
 import PaymentForm from "../components/Forms/PaymentForm";
 import MoneyInput from "../components/Payments/MoneyInput";
 import Btn from "../components/Buttons/Btn";
-import NvelopeActionBtns from "../components/Buttons/NvelopeActionBtns";
 import Spacer from "../components/Spacer";
 import { MyText } from "../components/MyText";
 import { useAuth } from "../context/AuthContext/useAuth";
@@ -31,14 +30,22 @@ import {
   calculatePayoffDate,
   calculateSnowballPayoffDate,
   createTransactionId,
+  deriveIsPaid,
   getRemainingDebtsForSnowball,
+  getVirtualPaymentsForCurrentPeriod,
   paymentsTotal,
   removeVirtualIdPortion,
   rollSnowballOnPayoff,
   setSnowballAmount,
   type SurplusDisposition,
 } from "../util/util";
-import { getSnowballAmount, getSnowballName, isSnowballPayment } from "../util/paymentUtils";
+import {
+  computeUpdatedPayment,
+  getSnowballAmount,
+  getSnowballName,
+  isSnowballPayment,
+  resolvePaymentForPaidToggle,
+} from "../util/paymentUtils";
 
 function InterestRateInput({ d, onSave }: { d: Payment; onSave: (d: Payment, rate: number) => void }) {
   const [value, setValue] = useState(d.interestRate != null ? String(d.interestRate) : "");
@@ -88,6 +95,11 @@ export default function Debt() {
   } = useDatabase();
 
   const { remainingDebt } = paymentsTotal(payments, payPeriodInterval, payDate ?? null);
+
+  const paymentsThisPeriod = useMemo(() => {
+    if (!payDate || !payments?.length || !payPeriodInterval) return [];
+    return getVirtualPaymentsForCurrentPeriod(payments, payPeriodInterval, payDate);
+  }, [payments, payDate, payPeriodInterval]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [showMissingInfoDebts, setShowMissingInfoDebts] = useState(false);
@@ -393,6 +405,54 @@ export default function Debt() {
     setShowDeletePayment(true);
   }
 
+  async function handleTogglePaid(debt: Payment) {
+    if (!user || !activeBudgetId) return;
+    const virtualPayment = resolvePaymentForPaidToggle(debt, paymentsThisPeriod);
+    const originalPayment = payments.find((p) => p.id === debt.id);
+    if (!originalPayment) return;
+
+    const updatedPayment = computeUpdatedPayment(originalPayment, virtualPayment);
+    let updatedPayments = payments.map((p) => (p.id === debt.id ? updatedPayment : p));
+
+    const paidOffPayment = updatedPayments.find(
+      (p) => p.id === debt.id && p.type === "DEBT" && p.total != null && p.total <= 0,
+    );
+    if (paidOffPayment) {
+      await addTransaction(
+        {
+          id: createTransactionId(user),
+          type: "PAID_OFF",
+          createdAt: firestore.Timestamp.now(),
+          nvelopeOrPaymentId: paidOffPayment.id,
+          description: `Paid off "${paidOffPayment.name}"`,
+          createdBy: user.email ?? user.uid,
+        },
+        activeBudgetId,
+      );
+      Toast.show({ type: "success", text1: `${paidOffPayment.name} paid off!` });
+      setExpandedDebtId(null);
+      setPendingPayoff({
+        paidOffPayment,
+        paymentsAtPayoff: updatedPayments,
+        remainder: 0,
+      });
+    }
+
+    setPayments(updatedPayments);
+    await editDatabaseWithTransaction({
+      t: {
+        id: createTransactionId(user),
+        type: "PAID",
+        createdAt: firestore.Timestamp.now(),
+        description: `Toggled "${updatedPayment.name}" Paid/Unpaid`,
+        nvelopeOrPaymentId: updatedPayment.id,
+        createdBy: user.email ?? user.uid,
+      },
+      budgetId: activeBudgetId,
+      func: () => editPayments(updatedPayments, activeBudgetId),
+    });
+  }
+
   if (isLoading) return <Loading text="Crunching Numbers" />;
 
   const payoffDatesParsed = debts
@@ -606,12 +666,13 @@ export default function Debt() {
                   <MyText className="flex-[3] text-right text-sm font-bold text-my-red-dark">${(d.total ?? 0).toFixed(2)}</MyText>
                 </Pressable>
                 {isExpanded && (
-                  <PaymentRowActionBar
-                    payment={d}
-                    mode="debt"
+                  <ActionButtonBar
+                    variant="toolbar"
+                    isPaid={deriveIsPaid(resolvePaymentForPaidToggle(d, paymentsThisPeriod))}
+                    onTogglePaid={() => handleTogglePaid(d)}
                     onEdit={() => openDebtForm(d)}
                     onDelete={() => handleDeleteBill(d)}
-                    onExtra={() => handleExtraPayment(d)}
+                    onExtra={(d.total ?? 0) > 0 ? () => handleExtraPayment(d) : undefined}
                   />
                 )}
               </View>
@@ -676,7 +737,7 @@ export default function Debt() {
               </View>
               <Btn color="green" onPress={() => handleUpdateSnowball(newSnowballAmount)} text="Save" />
               <Spacer h={2} />
-              <NvelopeActionBtns n={undefined} onBack={() => setShowEditSnowball(false)} />
+              <ActionButtonBar onBack={() => setShowEditSnowball(false)} />
             </ScrollView>
           </View>
         </Modal>

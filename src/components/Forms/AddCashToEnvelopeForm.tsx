@@ -4,7 +4,7 @@ import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { Nvelope } from "../../types";
 import Btn from "../Buttons/Btn";
 import MoneyInput from "../Payments/MoneyInput";
-import NvelopeActionBtns from "../Buttons/NvelopeActionBtns";
+import ActionButtonBar from "../Buttons/ActionButtonBar";
 import NvelopeHeader from "../Nvelopes/NvelopeHeader";
 import Spacer from "../Spacer";
 
@@ -55,7 +55,7 @@ export default function AddCashToEnvelopeForm({ envelope, addCashToEnvelope, han
         </View>
 
         <Spacer h={2} />
-        <NvelopeActionBtns
+        <ActionButtonBar
           n={envelope}
           onBack={() => {
             setCashAmount(0);

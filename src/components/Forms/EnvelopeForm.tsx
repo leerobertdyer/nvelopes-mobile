@@ -5,7 +5,7 @@ import Input from "../Input";
 import MoneyInput from "../Payments/MoneyInput";
 import { MyText } from "../MyText";
 import Btn from "../Buttons/Btn";
-import NvelopeActionBtns from "../Buttons/NvelopeActionBtns";
+import ActionButtonBar from "../Buttons/ActionButtonBar";
 import NvelopeHeader from "../Nvelopes/NvelopeHeader";
 
 interface IProps {
@@ -113,7 +113,7 @@ export default function EnvelopeForm(props: IProps) {
             )}
             </View>
           </View>
-          {handleBack && <NvelopeActionBtns n={envelope} onBack={handleBack} />}
+          {handleBack && <ActionButtonBar n={envelope} onBack={handleBack} />}
         </View>
       </ScrollView>
     </View>

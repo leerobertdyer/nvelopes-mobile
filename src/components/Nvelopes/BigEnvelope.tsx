@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import { getTransactions } from "../../firebase/budgets";
 import Transactions from "../Transactions/Transactions";
-import NvelopeActionBtns from "../Buttons/NvelopeActionBtns";
+import ActionButtonBar from "../Buttons/ActionButtonBar";
 import Loading from "../Loading";
 import Spacer from "../Spacer";
 import BackButton from "../Nav/BackButton";
@@ -136,7 +136,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
             </View>
 
             <Spacer h={2} />
-            <NvelopeActionBtns n={envelope} onBack={returnToEnvelope} />
+            <ActionButtonBar n={envelope} onBack={returnToEnvelope} />
           </ScrollView>
         </View>
       );
@@ -174,7 +174,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
         <View className="flex-1 w-full justify-center items-center px-4 pb-8 gap-6">
           <View className="w-full items-center gap-4">
             <View className="w-[24rem] items-center justify-center gap-2 bg-my-blue-dark/80 p-8 rounded-md">
-              <NvelopeActionBtns
+              <ActionButtonBar
                 onSpend={() => {
                   setAmount(0);
                   setActiveView("spend");
@@ -190,7 +190,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
             </Pressable>
           </View>
 
-          <NvelopeActionBtns
+          <ActionButtonBar
             onBack={handleBack}
             onEdit={() => setActiveView("edit")}
             onDelete={() => setActiveView("delete")}

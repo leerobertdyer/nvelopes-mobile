@@ -1,5 +1,6 @@
 import { format, getMonth } from "date-fns";
 import { useEffect, useState } from "react";
+import Entypo from "@expo/vector-icons/Entypo";
 import { Pressable, ScrollView, View } from "react-native";
 import { Payment } from "../../types";
 import { deriveIsPaid, getEffectivePaymentAmount, getNextPayDate } from "../../util/util";
@@ -7,7 +8,8 @@ import { MyText } from "../MyText";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import TinyTransaction from "../Transactions/TinyTransaction";
 import { useTransactions } from "../../context/TransactionContext/useTransactions";
-import PaymentRowActionBar from "./PaymentRowActionBar";
+import ActionButtonBar from "../Buttons/ActionButtonBar";
+import { resolvePaymentForPaidToggle } from "../../util/paymentUtils";
 
 interface PaymentMapProps {
   handleUpdatePaid: (payment: Payment) => void;
@@ -59,61 +61,73 @@ export default function PaymentMap({
           ? "bg-my-blue-dark text-my-white-light"
           : "bg-my-green-dark text-my-white-light";
     const isExpanded = expandedPaymentId === p.id;
-    const actionMode = hidePayments ? "all-bills" : "current-period";
+    const paymentForToggle = resolvePaymentForPaidToggle(p, paymentsThisPeriod);
+    const isPaid = deriveIsPaid(paymentForToggle);
+    const dueLabel = format(p.dueDate.toDate(), hidePayments ? "MMM d" : "EEE, MMM d");
 
     return (
       <View key={p.id} className="w-full">
         <Pressable
           onPress={() => toggleExpanded(p)}
-          className={`flex-row p-2 justify-center items-center w-full border-b-[2px] border-black
-          ${deriveIsPaid(p) && !hidePayments ? "bg-my-white-dark/20" : "bg-my-white-dark/50"} ${hidePayments && "rounded-md"} ${isExpanded ? "bg-my-white-dark/70" : ""}`}
+          className={`flex-row items-center w-full px-3 py-3 border-t border-my-black-dark/15 ${
+            isPaid ? "bg-my-green-light/10" : "bg-white"
+          } ${isExpanded ? "bg-my-white-dark/40" : ""}`}
         >
-          <View className="justify-center items-center w-full flex-row rounded-sm gap-2 ">
-            <View
-              className="w-[3.1rem] h-[3.25rem] mr-2 rounded-md bg-my-white-light border border-my-black-light"
-              style={hidePayments && { marginLeft: 10 }}
+          <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-my-white-light border-2 border-my-black-dark/30 overflow-hidden">
+            <View className="h-2 bg-my-red-base" />
+            <View className="flex-1 items-center justify-center">
+              <MyText className="text-sm font-bold text-my-black-dark">{format(p.dueDate.toDate(), "do")}</MyText>
+            </View>
+            <MyText
+              className={`text-[9px] w-full text-center py-[1px] ${isSplitPayment ? "bg-my-green-dark text-my-white-light" : typeColor}`}
             >
-              <View className="h-2 bg-my-red-base" />
-              <View className="flex-1 items-center justify-center">
-                <MyText className="text-sm font-bold">{format(p.dueDate.toDate(), "do")}</MyText>
-              </View>
-              <MyText
-                className={`text-[10px] px-2 w-[3rem] text-center ${isSplitPayment ? "bg-my-green-dark text-my-white-light" : typeColor}`}
-              >
-                {isSplitPayment ? "SPLIT" : p.type?.toUpperCase()}
-              </MyText>
-            </View>
-            <View className="flex-row items-center justify-start text-xs flex-[5] gap-4 px-2">
-              <MyText numberOfLines={1} className={`max-w-[9rem] text-sm ${deriveIsPaid(p) && "text-my-black-light"}`}>
-                {p.name}
-              </MyText>
-            </View>
+              {isSplitPayment ? "SPLIT" : p.type?.toUpperCase()}
+            </MyText>
+          </View>
 
+          <View className="flex-1 min-w-0 px-3">
+            <MyText
+              numberOfLines={1}
+              className={`text-sm font-semibold ${isPaid ? "text-my-black-light" : "text-my-black-dark"}`}
+            >
+              {p.name}
+            </MyText>
+            <MyText className="text-[11px] text-my-black-light mt-0.5">{dueLabel}</MyText>
+          </View>
+
+          <View className="items-end mr-2 shrink-0">
             {p.total != null ? (
-              <View className="flex-row items-center justify-end gap-[2px] w-16 mr-[1rem]">
-                <MyText className={`w-fit text-sm ${deriveIsPaid(p) && "text-my-black-light"}`}>
-                  ${Math.ceil(getEffectivePaymentAmount(p))}
-                </MyText>
-                <MyText>/</MyText>
-                <MyText className={`w-fit text-sm ${deriveIsPaid(p) && "text-my-black-light"}`}>{Math.ceil(p.total)}</MyText>
-              </View>
+              <MyText
+                className={`text-sm font-bold ${isPaid ? "text-my-black-light" : "text-my-green-dark"}`}
+              >{`$${Math.ceil(getEffectivePaymentAmount(p))}`}</MyText>
             ) : (
-              <View className="items-end justify-center gap-[2px] w-16 mr-[1rem]">
-                <MyText className={`w-fit text-sm ${deriveIsPaid(p) && "text-my-black-light"}`}>
-                  ${getEffectivePaymentAmount(p).toFixed(2)}
-                </MyText>
-              </View>
+              <MyText className={`text-sm font-bold ${isPaid ? "text-my-black-light" : "text-my-green-dark"}`}>
+                ${getEffectivePaymentAmount(p).toFixed(2)}
+              </MyText>
+            )}
+            {p.total != null && (
+              <MyText className="text-[10px] text-my-black-light">{`of $${Math.ceil(p.total)} left`}</MyText>
             )}
           </View>
+
+          <View
+            className={`rounded px-1.5 py-0.5 mr-1 ${isPaid ? "bg-my-green-dark/25" : "bg-my-red-dark/15"}`}
+          >
+            <MyText className={`text-[9px] font-bold uppercase ${isPaid ? "text-my-green-dark" : "text-my-red-dark"}`}>
+              {isPaid ? "Paid" : "Due"}
+            </MyText>
+          </View>
+
+          <Entypo name={isExpanded ? "chevron-up" : "chevron-down"} size={18} color="#3d3d3d" />
         </Pressable>
         {isExpanded && (
-          <PaymentRowActionBar
-            payment={p}
-            mode={actionMode}
-            onTogglePaid={hidePayments ? undefined : () => handleUpdatePaid(p)}
+          <ActionButtonBar
+            variant="toolbar"
+            isPaid={deriveIsPaid(paymentForToggle)}
+            onTogglePaid={() => handleUpdatePaid(paymentForToggle)}
             onEdit={() => handleEditBill(p)}
             onDelete={() => handleDeleteBill(p)}
-            onExtra={() => handleExtraPayment(p)}
+            onExtra={p.type === "DEBT" && (p.total ?? 0) > 0 ? () => handleExtraPayment(p) : undefined}
           />
         )}
       </View>
@@ -147,30 +161,37 @@ export default function PaymentMap({
       <ScrollView className="">
         <View className="h-fit w-full mb-8">
           {view === "CURRENT" && (
-            <View className=" p-4 w-full">
-              <View className="w-full bg-my-green-dark/40 p-2 text-my-black-dark flex-row items-center justify-center gap-4 rounded-t-md">
-                <MyText>Remainder Due This Period: </MyText>
-                <MyText>{currentPaymentsTotal}</MyText>
+            <View className="p-4 w-full">
+              <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+                <View className="w-full bg-my-green-dark px-3 py-2.5 flex-row items-center justify-between">
+                  <MyText className="text-my-white-light text-sm font-bold">Due this period</MyText>
+                  <MyText className="text-my-white-light text-sm font-bold">{currentPaymentsTotal} left</MyText>
+                </View>
+                {paymentsThisPeriod.length === 0 ? (
+                  <View className="py-6 px-4 items-center bg-my-white-light">
+                    <MyText className="text-my-black-light text-sm text-center">No payments due in this period.</MyText>
+                  </View>
+                ) : (
+                  paymentsThisPeriod.map((p) => <RenderPayment key={p.id} p={p} />)
+                )}
               </View>
-
-              {paymentsThisPeriod.map((p) => (
-                <RenderPayment key={p.id} p={p} />
-              ))}
             </View>
           )}
         </View>
         <View className="h-fit w-full">
           {view === "ALL" && (
             <View className="p-4 w-full">
-              <View className="w-full bg-my-green-dark/40 p-2 text-my-black-dark flex-row items-center justify-center gap-4 rounded-t-md">
-                <MyText>Total Due Monthly: </MyText>
-                <MyText>{monthlyPaymentsMinusFunds}</MyText>
+              <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+                <View className="w-full bg-my-green-dark px-3 py-2.5 flex-row items-center justify-between">
+                  <MyText className="text-my-white-light text-sm font-bold">All bills</MyText>
+                  <MyText className="text-my-white-light text-sm font-bold">{monthlyPaymentsMinusFunds}/mo</MyText>
+                </View>
+                {[...allMonthlyPayments]
+                  .sort((a, b) => a.dueDate.toDate().getDate() - b.dueDate.toDate().getDate())
+                  .map((p) => (
+                    <RenderPayment key={p.id} p={p} hidePayments />
+                  ))}
               </View>
-              {[...allMonthlyPayments]
-                .sort((a, b) => a.dueDate.toDate().getDate() - b.dueDate.toDate().getDate())
-                .map((p) => (
-                  <RenderPayment key={p.id} p={p} hidePayments />
-                ))}
             </View>
           )}
         </View>

@@ -2,6 +2,7 @@ import { startOfDay } from "date-fns";
 import { Payment } from "../types";
 import firestore from "@react-native-firebase/firestore";
 import { SNOWBALL_PAYMENT_ID, SNOWBALL_PAYMENT_NAME } from "../constants";
+import { getPaymentCurrentDueDate, removeVirtualIdPortion } from "./util";
 
 export function togglePaidDates(payment: Payment, occurrenceDate: Date): Payment {
   const paidDates = payment.paidDates || [];
@@ -73,6 +74,18 @@ export function computeUpdatedPayment(original: Payment, virtual: Payment): Paym
   }
 
   return togglePaidDates(original, occurrenceDate);
+}
+
+/** Map a stored payment to the occurrence used for paid/unpaid toggling (current period when possible). */
+export function resolvePaymentForPaidToggle(payment: Payment, paymentsThisPeriod: Payment[]): Payment {
+  const originalId = removeVirtualIdPortion(payment);
+  const virtual = paymentsThisPeriod.find((vp) => removeVirtualIdPortion(vp) === originalId);
+  if (virtual) return virtual;
+  const occurrenceDate = startOfDay(getPaymentCurrentDueDate(payment));
+  return {
+    ...payment,
+    dueDate: firestore.Timestamp.fromDate(occurrenceDate),
+  };
 }
 
 export function getOriginalIdFromVirtualId(id: string) {

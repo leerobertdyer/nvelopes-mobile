@@ -7,7 +7,7 @@ import Btn from "../Buttons/Btn";
 import { Nvelope } from "../../types";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { MyText } from "../MyText";
-import NvelopeActionBtns from "../Buttons/NvelopeActionBtns";
+import ActionButtonBar from "../Buttons/ActionButtonBar";
 import NvelopeHeader from "../Nvelopes/NvelopeHeader";
 import Spacer from "../Spacer";
 
@@ -122,7 +122,7 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
           </View>
 
           <Spacer h={1} />
-          <NvelopeActionBtns n={envelope} onBack={handleClose} />
+          <ActionButtonBar n={envelope} onBack={handleClose} />
         </ScrollView>
     </View>
   );
