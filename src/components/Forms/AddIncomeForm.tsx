@@ -1,9 +1,11 @@
 import Loading from "../Loading";
-import TextInput from "../Input";
+import Input from "../Input";
 import { ScrollView, View } from "react-native";
 import MoneyInput from "../Payments/MoneyInput";
 import Btn from "../Buttons/Btn";
 import { MyText } from "../MyText";
+import ActionButtonBar from "../Buttons/ActionButtonBar";
+import Spacer from "../Spacer";
 
 interface IAddIncomeForm {
   showLoading: boolean;
@@ -39,19 +41,41 @@ export default function AddIncomeForm({
   }
 
   return (
-    <ScrollView contentContainerClassName="justify-center items-center h-full">
+    <View className="flex-1 w-full bg-my-white-light">
       {showLoading && <Loading text={loadingText} />}
-      <View className="bg-my-green-dark h-fit w-full justify-center m-auto">
-        <View className="bg-my-green-dark rounded-md text-my-white-light w-[90vw] mx-auto p-4 pb-6 gap-4 ">
-          <View className="w-full m-auto h-fit gap-4 items-center justify-center">
-            <MyText className="text-my-white-dark text-lg py-2">Add Cash</MyText>
-            <TextInput id="newCashName" label="" value={cashName} onChange={(e) => setCashName(e)} placeholder="Income Source (optional)" />
-            <MoneyInput label="" id="newCashAmount" placeholder="Amount to add" value={cashAmount} onChange={setCashAmount} />
-          </View>
-          {cashAmount > 0 &&  <Btn text="Save" onPress={handleSave} color="gold" />}
-          <Btn text="Go Back" onPress={handleBack} color="red" />
-        </View>
+      <View className="bg-my-green-dark w-full px-4 py-6 items-center">
+        <MyText className="text-my-white-light text-2xl font-bold">Add cash</MyText>
+        <MyText className="text-my-white-light/90 mt-1 text-sm">Income to your available budget</MyText>
       </View>
-    </ScrollView>
+      <ScrollView
+        className="flex-1 w-full"
+        contentContainerClassName="flex-grow justify-center items-center px-4 py-6 gap-4"
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="w-full max-w-md gap-4">
+          <Input
+            id="newCashName"
+            surface="light"
+            label=""
+            value={cashName}
+            onChange={(e) => setCashName(e)}
+            placeholder="Income source (optional)"
+          />
+          <View className="w-full rounded-md border-2 border-my-black-dark bg-white p-4">
+            <MoneyInput
+              surface="light"
+              label=""
+              id="newCashAmount"
+              placeholder="Amount to add"
+              value={cashAmount}
+              onChange={setCashAmount}
+            />
+          </View>
+        </View>
+        {cashAmount > 0 && <Btn text={`Add $${cashAmount.toFixed(2)}`} onPress={handleSave} color="gold" />}
+        <Spacer h={2} />
+        <ActionButtonBar onBack={handleBack} />
+      </ScrollView>
+    </View>
   );
 }

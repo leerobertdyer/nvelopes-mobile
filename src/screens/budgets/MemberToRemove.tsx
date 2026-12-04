@@ -5,6 +5,7 @@ import Toast from "react-native-toast-message";
 import { useAuth } from "../../context/AuthContext/useAuth";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import { removeMemberFromBudget } from "../../firebase/budgets";
+import ConfirmOverlay from "../../components/ConfirmOverlay";
 
 interface IMemberToRemove {
   isLeavingBudget: boolean;
@@ -24,11 +25,7 @@ export default function MemberToRemove({
   async function handleRemoveMemberConfirm() {
     if (!user || !activeBudgetId || !memberToRemove) return;
     try {
-      const ok = await removeMemberFromBudget(
-        user.uid,
-        activeBudgetId,
-        memberToRemove,
-      );
+      const ok = await removeMemberFromBudget(user.uid, activeBudgetId, memberToRemove);
       setMemberToRemove(null);
       if (ok) {
         await refetchBudgets();
@@ -41,30 +38,15 @@ export default function MemberToRemove({
     }
   }
   return (
-    <Modal>
-      <View className="bg-my-black-dark h-full justify-center items-center">
-        <View className="bg-my-blue-dark h-fit w-full justify-center items-center py-8 gap-4">
-          <View className="text-center w-full">
-            <MyText className="text-xl text-my-white-dark mb-2 bg-my-red-dark w-full text-center">
-              Remove {memberDisplayName}?
-            </MyText>
-            <MyText className="text-my-white-light text-center">
-              They will lose access to this budget.
-            </MyText>
-          </View>
-          <Btn
-            color="gold"
-            text="Remove member"
-            disabled={isLeavingBudget}
-            onPress={handleRemoveMemberConfirm}
-          />
-          <Btn
-            color="red"
-            text="Cancel"
-            onPress={() => setMemberToRemove(null)}
-          />
+    <Modal transparent animationType="fade" onRequestClose={() => setMemberToRemove(null)}>
+      <ConfirmOverlay>
+        <MyText className="text-xl text-my-red-dark font-bold text-center">Remove {memberDisplayName}?</MyText>
+        <MyText className="text-my-black-dark text-center text-sm">They will lose access to this budget.</MyText>
+        <View className="gap-2 items-center justify-center w-full mt-1">
+          <Btn color="gold" w="w-full" h="h-[3.25rem]" text="Remove member" disabled={isLeavingBudget} onPress={handleRemoveMemberConfirm} />
+          <Btn color="red" w="w-full" h="h-[3.25rem]" text="Cancel" onPress={() => setMemberToRemove(null)} />
         </View>
-      </View>
+      </ConfirmOverlay>
     </Modal>
   );
 }

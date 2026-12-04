@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { createFirstBudget, completeDemoWithDefaults } from "../firebase/budgets";
 import { createUserProfile, editPayDate, editPayPeriodInterval } from "../firebase/editData";
-import Header from "./Nav/Header";
 import PayPeriodSetupSection from "./Forms/PayPeriodSetupSection";
 import { useAuth } from "../context/AuthContext/useAuth";
 import { useDatabase } from "../context/DatabaseContext/useDatabase";
@@ -77,31 +76,36 @@ export default function FirstTimeSetup() {
   }
 
   return (
-    <ScrollView className="h-full w-full bg-my-black-dark text-my-white-light" keyboardShouldPersistTaps="handled">
-      {user && <Header handleAddCash={() => {}} handleSpendCash={() => {}} />}
-      <View className="items-center justify-center gap-5 p-6">
-        <MyText className="text-center text-lg text-white">Set up your budget</MyText>
-        <MyText className="text-center text-sm text-my-white-dark px-2">
-          Same options you’ll see later in Settings → Budget.
-        </MyText>
-        <View className="w-full bg-my-white-dark/30 rounded-md p-4">
+    <ScrollView
+      className="flex-1 w-full bg-my-white-light"
+      contentContainerClassName="items-center p-6 pb-10"
+      keyboardShouldPersistTaps="handled"
+    >
+      <View className="w-full max-w-md rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+        <View className="bg-my-green-dark px-4 py-5">
+          <MyText className="text-center text-lg font-bold text-my-white-light">Set up your budget</MyText>
+          <MyText className="text-center text-sm text-my-white-light/90 mt-1">
+            Same options you’ll see later in Settings → Budget.
+          </MyText>
+        </View>
+        <View className="p-4 bg-my-white-light">
           <PayPeriodSetupSection
-            theme="dark"
+            theme="light"
             interval={interval}
             onIntervalChange={setInterval}
             payDate={payAnchor}
             onPayDateChange={setPayAnchor}
           />
         </View>
-        <View className="gap-3 pt-4 w-full">
-          <Btn
-            color="green"
-            text={isSubmitting ? "Setting up…" : "Continue"}
-            onPress={handleSubmit}
-            disabled={isSubmitting}
-          />
-          <Btn text="Skip for now" color="red" onPress={handleSkip} disabled={isSubmitting} />
-        </View>
+      </View>
+      <View className="gap-3 pt-6 w-full max-w-md">
+        <Btn
+          color="green"
+          text={isSubmitting ? "Setting up…" : "Continue"}
+          onPress={handleSubmit}
+          disabled={isSubmitting}
+        />
+        <Btn color="red" text="Skip — explore with demo data" onPress={handleSkip} disabled={isSubmitting} />
       </View>
     </ScrollView>
   );

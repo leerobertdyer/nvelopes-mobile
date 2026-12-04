@@ -5,6 +5,7 @@ import Btn from "../Buttons/Btn";
 import { format } from "date-fns";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { useEffect, useState } from "react";
+import ConfirmOverlay from "../ConfirmOverlay";
 
 export default function BigTransaction({
   t,
@@ -28,12 +29,12 @@ export default function BigTransaction({
         const payment = payments.find((p) => p.id === t.nvelopeOrPaymentId);
         if (payment) {
           const name = `${payment.name}`;
-          const desc = createDesc(name)
+          const desc = createDesc(name);
           setTransactionDesc(desc);
         }
       }
     }
-  }, [envelopes, payments]);
+  }, [envelopes, payments, isEnvelopeOrPayment, t]);
 
   function createDesc(name: string): string {
     const workingTimestamp = t.modifiedAt ?? t.createdAt;
@@ -55,22 +56,20 @@ export default function BigTransaction({
   }
 
   return (
-    <Modal>
-      <View className="bg-my-blue-dark w-full h-full justify-center">
-        <View className="w-full h-fit p-8 items-center justify-center gap-4 bg-my-white-light">
-          <MyText className="text-2xl mb-2">Transaction Details</MyText>
-          {transactionDesc ? (
-            <MyText className="text-center">{transactionDesc}</MyText>
-          ) : (
-            <>
-              <MyText>{format(t.createdAt.toDate(), "MM/dd/yyyy")}</MyText>
-              <MyText>{t.createdBy}</MyText>
-              <MyText>{t.description}</MyText>
-            </>
-          )}
-          <Btn onPress={onClose} color="red" text="Go Back" />
-        </View>
-      </View>
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <ConfirmOverlay borderClassName="border-my-black-dark">
+        <MyText className="text-xl font-bold text-my-black-dark text-center">Transaction</MyText>
+        {transactionDesc ? (
+          <MyText className="text-center text-my-black-dark text-sm">{transactionDesc}</MyText>
+        ) : (
+          <View className="gap-1 items-center">
+            <MyText className="text-my-black-dark">{format(t.createdAt.toDate(), "MM/dd/yyyy")}</MyText>
+            <MyText className="text-my-black-dark">{t.createdBy}</MyText>
+            <MyText className="text-center text-my-black-dark text-sm">{t.description}</MyText>
+          </View>
+        )}
+        <Btn onPress={onClose} color="red" w="w-full" h="h-[3.25rem]" text="Close" />
+      </ConfirmOverlay>
     </Modal>
   );
 }

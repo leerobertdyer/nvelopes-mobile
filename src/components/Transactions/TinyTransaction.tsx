@@ -22,8 +22,8 @@ export default function TinyTransaction({ t }: { t: NvelopesTransaction }) {
   if (showTransactionModal && transactionToEdit) return <BigTransaction t={transactionToEdit} onClose={resetState} />;
 
   return (
-    <Pressable onPress={() => handleSelectTransaction(t)} className="border-b-[2px] border-black">
-      <View className={`flex-row items-center justify-between px-2 w-[100%] h-[3.5rem] bg-my-white-base rounded-sm  gap-4`}>
+    <Pressable onPress={() => handleSelectTransaction(t)} className="border-b border-my-black-dark/15">
+      <View className="flex-row items-center justify-between px-3 w-full h-[3.5rem] bg-my-white-base gap-4">
         <View className="w-10 h-10 ml-4 rounded-md bg-my-white-light border border-my-black-light mr-4">
           <View className="h-2 bg-my-red-base" />
           <View className="flex-1 items-center justify-center">

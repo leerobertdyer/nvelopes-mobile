@@ -14,6 +14,7 @@ import { navigationRef, RootStackParamList } from "../../App";
 import SettingsTabBar, { SettingsTab } from "../components/SettingsTabBar";
 import BudgetSettingsPanel from "./budgets/BudgetSettings";
 import { RouteProp, useRoute } from "@react-navigation/native";
+import ConfirmOverlay from "../components/ConfirmOverlay";
 
 type SettingsRouteProp = RouteProp<RootStackParamList, "Settings">;
 
@@ -115,57 +116,58 @@ export function SettingsContent({
 
   if (showDeleteAccountConfirm) {
     return (
-      <View className="bg-my-black-dark h-full p-8 ">
-        <View className="w-full justify-center items-center mt-4">
+        <ConfirmOverlay variant="screen">
           {!deletePasswordStep ? (
-            <View className="items-center justify-center w-full">
-              <MyText className="text-xl text-my-red-light font-bold mb-4">Are you sure?</MyText>
-              <MyText className="text-my-white-light mb-2 text-center">
+            <>
+              <MyText className="text-xl text-my-red-dark font-bold text-center">Are you sure?</MyText>
+              <MyText className="text-my-black-dark text-center text-sm">
                 This will permanently delete your account and all your data (nvelopes, payments, backups).
               </MyText>
-              <MyText className="text-my-red-light text-xl">This cannot be undone.</MyText>
-              <MyText className="text-my-white-light text-sm mt-4 text-center">
+              <MyText className="text-my-red-dark font-bold text-center">This cannot be undone.</MyText>
+              <MyText className="text-my-black-light text-xs text-center">
                 To confirm, you may see a Google sign-in window or be asked for your password, depending on how you
                 signed up.
               </MyText>
-            </View>
+            </>
           ) : (
-            <View className="items-center justify-center w-full">
-              <MyText className="text-xl text-my-red-light font-bold mb-4">Enter your password</MyText>
-              <MyText className="text-my-white-light mb-2">Confirm your identity to delete your account.</MyText>
+            <>
+              <MyText className="text-xl text-my-red-dark font-bold text-center">Enter your password</MyText>
+              <MyText className="text-my-black-dark text-center text-sm">Confirm your identity to delete your account.</MyText>
               <Input
                 id="deletePassword"
+                surface="light"
                 label="Password"
                 placeholder="Enter your password"
                 value={deletePassword}
                 onChange={(e) => setDeletePassword(e)}
               />
-            </View>
+            </>
           )}
-          {isDeletingAccount && (
-            <MyText className="text-my-white-dark text-sm mt-4">Deleting…</MyText>
-          )}
-        </View>
-        <View className="mt-[2rem] gap-4">
-          <Btn
-            color="red"
-            text="Delete account"
-            disabled={isDeletingAccount || (deletePasswordStep && !deletePassword.trim())}
-            onPress={() => handleDeleteAccount(deletePasswordStep ? deletePassword : undefined)}
-          />
-          <Btn
-            color="green"
-            text="Cancel"
-            onPress={() => {
-              if (!isDeletingAccount) {
-                setShowDeleteAccountConfirm(false);
-                setDeletePasswordStep(false);
-                setDeletePassword("");
-              }
-            }}
-          />
-        </View>
-      </View>
+          {isDeletingAccount && <MyText className="text-my-black-light text-sm">Deleting…</MyText>}
+          <View className="gap-2 w-full mt-1">
+            <Btn
+              color="gold"
+              w="w-full"
+              h="h-[3.25rem]"
+              text="Delete account"
+              disabled={isDeletingAccount || (deletePasswordStep && !deletePassword.trim())}
+              onPress={() => handleDeleteAccount(deletePasswordStep ? deletePassword : undefined)}
+            />
+            <Btn
+              color="red"
+              w="w-full"
+              h="h-[3.25rem]"
+              text="Cancel"
+              onPress={() => {
+                if (!isDeletingAccount) {
+                  setShowDeleteAccountConfirm(false);
+                  setDeletePasswordStep(false);
+                  setDeletePassword("");
+                }
+              }}
+            />
+          </View>
+        </ConfirmOverlay>
     );
   }
 

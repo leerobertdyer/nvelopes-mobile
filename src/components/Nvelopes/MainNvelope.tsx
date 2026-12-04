@@ -12,6 +12,7 @@ import Svg, { Line } from "react-native-svg";
 import Hr from "../Hr";
 import { MyText } from "../MyText";
 import Btn from "../Buttons/Btn";
+import ConfirmOverlay from "../ConfirmOverlay";
 
 interface NvelopeProps {
   kind:
@@ -74,25 +75,15 @@ export default function MainEnvelope({
   switch (kind) {
     case "deleteEnvelope":
       return (
-        <View className="w-full h-screen bg-my-black-dark items-center justify-center">
-          <View className="p-4 gap-2 w-screen h-[50%] m-auto justify-center items-center ">
-            <MyText className="p-4 rounded-md text-my-white-light w-full text-center">
-              Are you sure you want to delete "{envelope.name}"?
-            </MyText>
-            <View className="w-full h-fit rounded-md justify-center items-center gap-2">
-              <Btn
-                text="Delete"
-                onPress={() => handleDeleteEnvelope?.()}
-                color="gold"
-              />
-              <Btn
-                text="Go Back"
-                onPress={() => handleBack?.()}
-                color="red"
-              />
-            </View>
+        <ConfirmOverlay variant="screen">
+          <MyText className="p-2 text-my-black-dark w-full text-center text-lg">
+            Are you sure you want to delete "{envelope.name}"?
+          </MyText>
+          <View className="gap-2 items-center justify-center w-full">
+            <Btn text="Delete" w="w-full" h="h-[3.25rem]" onPress={() => handleDeleteEnvelope?.()} color="gold" />
+            <Btn text="Go Back" w="w-full" h="h-[3.25rem]" onPress={() => handleBack?.()} color="red" />
           </View>
-        </View>
+        </ConfirmOverlay>
       );
     case "spendingEnvelope":
       return (

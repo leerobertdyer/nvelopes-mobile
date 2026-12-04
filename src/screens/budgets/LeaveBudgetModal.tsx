@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext/useAuth";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import { leaveBudget } from "../../firebase/budgets";
 import Toast from "react-native-toast-message";
+import ConfirmOverlay from "../../components/ConfirmOverlay";
 
 export default function LeaveBudgetModal({
   isLeavingBudget,
@@ -16,8 +17,7 @@ export default function LeaveBudgetModal({
   setShowLeaveBudgetConfirm: (b: boolean) => void;
 }) {
   const { user } = useAuth();
-  const { activeBudgetId, setActiveBudgetId, refetchBudgets, budgets } =
-    useBudget();
+  const { activeBudgetId, setActiveBudgetId, refetchBudgets, budgets } = useBudget();
 
   async function handleLeaveBudgetConfirm() {
     if (!user || !activeBudgetId) return;
@@ -39,36 +39,18 @@ export default function LeaveBudgetModal({
   }
 
   return (
-    <Modal>
-      <View className="bg-my-black-dark w-full h-screen justify-center items-center">
-        <View className="bg-my-black-dark w-full h-fit gap-4 items-center">
-          <View className="w-full items-center justify-center">
-            <MyText className="text-xl text-my-red-light mb-2 w-full text-center">
-              Leave this budget?
-            </MyText>
-            <MyText className="text-my-white-light text-center w-full">
-              You will no longer see or edit this budget. Your data elsewhere is
-              unaffected.
-            </MyText>
-            {isLeavingBudget && (
-              <MyText className="text-my-white-dark text-sm mt-4">
-                Leaving…
-              </MyText>
-            )}
-          </View>
-          <Btn
-            color="red"
-            text="Leave Budget"
-            disabled={isLeavingBudget}
-            onPress={handleLeaveBudgetConfirm}
-          />
-          <Btn
-            color="red"
-            text="Cancel"
-            onPress={() => setShowLeaveBudgetConfirm(false)}
-          />
+    <Modal transparent animationType="fade" onRequestClose={() => setShowLeaveBudgetConfirm(false)}>
+      <ConfirmOverlay borderClassName="border-my-black-dark">
+        <MyText className="text-xl text-my-black-dark font-bold text-center">Leave this budget?</MyText>
+        <MyText className="text-my-black-dark text-center text-sm">
+          You will no longer see or edit this budget. Your data elsewhere is unaffected.
+        </MyText>
+        {isLeavingBudget && <MyText className="text-my-black-light text-sm">Leaving…</MyText>}
+        <View className="gap-2 items-center justify-center w-full mt-1">
+          <Btn color="gold" w="w-full" h="h-[3.25rem]" text="Leave Budget" disabled={isLeavingBudget} onPress={handleLeaveBudgetConfirm} />
+          <Btn color="red" w="w-full" h="h-[3.25rem]" text="Cancel" onPress={() => setShowLeaveBudgetConfirm(false)} />
         </View>
-      </View>
+      </ConfirmOverlay>
     </Modal>
   );
 }

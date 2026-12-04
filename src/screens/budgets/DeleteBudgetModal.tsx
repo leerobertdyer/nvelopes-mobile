@@ -1,5 +1,4 @@
-import { Modal, View } from "react-native";
-import { BudgetMeta } from "../../types";
+import { Modal } from "react-native";
 import { MyText } from "../../components/MyText";
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext/useAuth";
@@ -7,6 +6,7 @@ import { useBudget } from "../../context/BudgetContext/useBudget";
 import { deleteBudgetAsOwner } from "../../firebase/budgets";
 import Toast from "react-native-toast-message";
 import Btn from "../../components/Buttons/Btn";
+import ConfirmOverlay from "../../components/ConfirmOverlay";
 
 export default function DeleteBudgetModal({ setShowDeleteBudgetConfirm }: { setShowDeleteBudgetConfirm: (b: boolean) => void }) {
   const { user } = useAuth();
@@ -33,23 +33,19 @@ export default function DeleteBudgetModal({ setShowDeleteBudgetConfirm }: { setS
     }
   }
   return (
-    <Modal>
-      <View className="bg-my-black-dark w-full h-screen">
-        <View className="items-center gap-4 w-full h-fit m-auto">
-          <View className="items-center w-full">
-            <MyText className="text-xl text-my-red-light mb-2">Delete this budget?</MyText>
-            <MyText className="text-my-white-light w-[80%] text-center">
-              All data (nvelopes, payments) will be permanently deleted. All members will lose access.
-              <MyText className="text-my-red-light underline"> This cannot be undone.</MyText>
-            </MyText>
-            {isDeletingBudget && <MyText className="text-my-white-dark text-sm mt-4">Deleting…</MyText>}
-          </View>
-          <View className="gap-2 items-center justify-center w-full">
-            <Btn color="gold" text="Delete Budget" disabled={isDeletingBudget} onPress={handleDeleteBudgetConfirm} />
-            <Btn color="red" text="Go Back" onPress={() => setShowDeleteBudgetConfirm(false)} />
-          </View>
+    <Modal transparent animationType="fade" onRequestClose={() => setShowDeleteBudgetConfirm(false)}>
+      <ConfirmOverlay>
+        <MyText className="text-xl text-my-red-dark font-bold text-center">Delete this budget?</MyText>
+        <MyText className="text-my-black-dark text-center text-sm">
+          All data (nvelopes, payments) will be permanently deleted. All members will lose access.{" "}
+          <MyText className="text-my-red-dark font-bold">This cannot be undone.</MyText>
+        </MyText>
+        {isDeletingBudget && <MyText className="text-my-black-light text-sm">Deleting…</MyText>}
+        <View className="gap-2 items-center justify-center w-full mt-1">
+          <Btn color="gold" w="w-full" h="h-[3.25rem]" text="Delete Budget" disabled={isDeletingBudget} onPress={handleDeleteBudgetConfirm} />
+          <Btn color="red" w="w-full" h="h-[3.25rem]" text="Go Back" onPress={() => setShowDeleteBudgetConfirm(false)} />
         </View>
-      </View>
+      </ConfirmOverlay>
     </Modal>
   );
 }

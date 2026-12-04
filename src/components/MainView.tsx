@@ -26,7 +26,8 @@ import AddIncomeForm from "./Forms/AddIncomeForm";
 import { useDatabase } from "../context/DatabaseContext/useDatabase";
 import { useAuth } from "../context/AuthContext/useAuth";
 import { useBudget } from "../context/BudgetContext/useBudget";
-import { Button, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import ConfirmOverlay from "./ConfirmOverlay";
 import CongratsPaidOffModal from "./Payments/CongratsPaidOffModal";
 import ExtraPaymentModal from "./Payments/ExtraPaymentModal";
 import PaymentForm from "./Forms/PaymentForm";
@@ -428,58 +429,55 @@ export default function MainView() {
     Toast.show({ type: "success", text1: spending ? "Cash removed from budget" : "Cash added to budget" });
   }
 
-  if (showClearEnvelopes)
+  if (showClearEnvelopes) {
     return (
-      <View className="justify-center items-center bg-my-blue-dark h-fit w-full m-auto p-6">
-        <View className="items-center w-fit mx-auto bg-my-black-dark/60 p-4 rounded-md">
-          <MyText className="text-my-white-light text-xl m-2">
-            Reset <MyText className="text-my-blue-light">Nvelope</MyText> amounts to{" "}
-            <MyText className="text-my-green-base">$0.00</MyText>
-          </MyText>
-          <MyText className="text-my-white-light text-xl m-2">
-            Mark <MyText className="text-my-red-light">ALL Payments</MyText>
-            <MyText className="text-gray-400"> unpaid</MyText>.
-          </MyText>
-          <MyText className="text-my-white-light text-sm mt-2">(Your budget total will be unaffected)</MyText>
+      <ConfirmOverlay variant="screen" borderClassName="border-my-black-dark">
+        <MyText className="text-my-black-dark text-center text-lg font-bold">Clear nvelopes & payments?</MyText>
+        <MyText className="text-my-black-dark text-center text-sm">
+          Reset all nvelope amounts to <MyText className="font-bold">$0.00</MyText> and mark every payment{" "}
+          <MyText className="font-bold">unpaid</MyText>. Your available budget total stays the same.
+        </MyText>
+        <View className="gap-2 items-center justify-center w-full mt-1">
+          <Btn color="gold" w="w-full" h="h-[3.25rem]" text="Clear" onPress={handleResetEnvelopesAndPaid} />
+          <Btn color="red" w="w-full" h="h-[3.25rem]" text="Go Back" onPress={() => setShowClearNvelopes(false)} />
         </View>
-        <View className="w-full mt-8 gap-4">
-          <Btn color="gold" text="Clear" onPress={handleResetEnvelopesAndPaid} />
-          <Btn color="red" text="Go Back" onPress={() => setShowClearNvelopes(false)} />
-        </View>
-      </View>
+      </ConfirmOverlay>
     );
+  }
 
   if (showDeletePayment && payDate && paymentToEdit) {
     return (
-      <View className="w-full h-full bg-my-black-dark items-center justify-center">
-        <View className=" w-full h-[50%] justify-center items-center p-4">
-          <MyText className="p-4 rounded-md text-my-white-dark w-full text-center">
-            Are you sure you want to delete "{paymentToEdit.name}"?
-          </MyText>
-          <MyText className="text-xs text-my-white-light text-center mb-4">
-            Removing this payment will not change your available budget.
-          </MyText>
-          <View className="flex gap-2 items-center justify-center w-[95%]">
-            <Btn
-              text="Yes"
-              color="gold"
-              onPress={() => {
-                deleteBill();
-                setShowDeletePayment(false);
-                resetPaymentState();
-              }}
-            />
-            <Btn
-              text="Cancel"
-              color="red"
-              onPress={() => {
-                setShowDeletePayment(false);
-                resetPaymentState();
-              }}
-            />
-          </View>
+      <ConfirmOverlay variant="screen">
+        <MyText className="text-my-black-dark w-full text-center text-lg">
+          Are you sure you want to delete "{paymentToEdit.name}"?
+        </MyText>
+        <MyText className="text-xs text-my-black-light text-center">
+          Removing this payment will not change your available budget.
+        </MyText>
+        <View className="gap-2 items-center justify-center w-full mt-1">
+          <Btn
+            text="Delete"
+            color="gold"
+            w="w-full"
+            h="h-[3.25rem]"
+            onPress={() => {
+              deleteBill();
+              setShowDeletePayment(false);
+              resetPaymentState();
+            }}
+          />
+          <Btn
+            text="Go Back"
+            color="red"
+            w="w-full"
+            h="h-[3.25rem]"
+            onPress={() => {
+              setShowDeletePayment(false);
+              resetPaymentState();
+            }}
+          />
         </View>
-      </View>
+      </ConfirmOverlay>
     );
   }
 
@@ -489,11 +487,13 @@ export default function MainView() {
 
   if (showBudgetWarning) {
     return (
-      <View>
-        <Text>You have nothing left in your budget!</Text>
-        <Text>Try moving some money from another nvelope</Text>
-        <Button title="Go Back" onPress={() => setShowBudgetWarning(false)} color="green" />
-      </View>
+      <ConfirmOverlay variant="screen" borderClassName="border-my-black-dark">
+        <MyText className="text-my-black-dark text-center text-lg font-bold">Nothing left in your budget</MyText>
+        <MyText className="text-my-black-dark text-center text-sm">
+          Try moving money from another nvelope or add income first.
+        </MyText>
+        <Btn color="red" w="w-full" h="h-[3.25rem]" text="Go Back" onPress={() => setShowBudgetWarning(false)} />
+      </ConfirmOverlay>
     );
   }
 
