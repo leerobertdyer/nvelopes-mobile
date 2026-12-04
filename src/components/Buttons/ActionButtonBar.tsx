@@ -113,7 +113,7 @@ export default function ActionButtonBar({
           label="CLEAR"
           icon="RESET"
           strokeWidth={2}
-          className="bg-my-black-dark/70"
+          className="bg-my-blue-dark"
           compact={compact}
           onPress={onClear}
         />
