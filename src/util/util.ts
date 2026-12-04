@@ -109,6 +109,8 @@ export function calculateIntervalsFromPastDate(i: Interval, start: Date, today: 
     }
     case SPLIT:
       return calculateIntervalsFromPastDate(MONTHLY, start, today);
+    case ONE_TIME:
+      return startOfDay(start);
     default:
       console.error(`Unsupported interval: ${i}`);
       return today;
@@ -145,6 +147,8 @@ export function calculateIntervalsFromFutureDate(i: Interval, start: Date, today
     }
     case SPLIT:
       return calculateIntervalsFromFutureDate(MONTHLY, start, today);
+    case ONE_TIME:
+      return startOfDay(start);
     default:
       console.error(`Unsupported interval: ${i}`);
       return today;
@@ -171,6 +175,9 @@ export function getIntervalDateRange(i: Interval, start: Date): IntervalDates {
     case SPLIT:
       // SPLIT = monthly amount split across pay periods; use same range as MONTHLY
       end = addMonths(start, 1);
+      break;
+    case ONE_TIME:
+      end = addDays(start, 1);
       break;
     default:
       console.error(`Unsupported interval: ${i}`);
@@ -233,6 +240,9 @@ export function getNumberOfDaysFromInterval(i: Interval) {
 }
 
 export function getPaymentCurrentDueDate(p: Payment): Date {
+  if (p.interval === ONE_TIME || p.type === "ONE_TIME") {
+    return startOfDay(p.dueDate.toDate());
+  }
   const originalDate = p.dueDate.toDate();
   const startOfCurrentPaymentInterval = calculateCurrentIntervalStart(originalDate, p.interval);
   const { end } = getIntervalDateRange(p.interval, startOfCurrentPaymentInterval);

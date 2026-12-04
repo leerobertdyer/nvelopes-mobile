@@ -113,5 +113,9 @@ export default function Home() {
   }
 
 
-  return <MainView />;
+  return (
+    <View className="flex-1 w-full">
+      <MainView />
+    </View>
+  );
 }

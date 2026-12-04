@@ -57,7 +57,7 @@ function sortYearly(a: Payment, b: Payment) {
 function BillSection({
   title,
   summary,
-  defaultOpen = false,
+  defaultOpen = true,
   children,
 }: {
   title: string;
@@ -95,7 +95,8 @@ export default function PaymentMap({
   const [view, setView] = useState<"CURRENT" | "ALL">("CURRENT");
   const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
   const { height: windowHeight } = useWindowDimensions();
-  const paymentsListMaxHeight = Math.max(220, windowHeight - 340);
+  /** Reserve header, New Bill, compact tab bar, and horizontal padding. Bottom safe area is on App root. */
+  const paymentsListMaxHeight = Math.max(220, windowHeight - 300);
 
   const { monthlyBills, upcomingOneTime, yearlyBills } = useMemo(() => {
     const today = startOfDay(new Date());
@@ -245,7 +246,7 @@ export default function PaymentMap({
             <BillSection title={`Upcoming one-time (${upcomingOneTime.length})`} summary={oneTimeSubtotal}>
               {renderSectionList(upcomingOneTime, "No upcoming one-time payments.", "all")}
             </BillSection>
-            
+
             <BillSection title={`Monthly (${monthlyBills.length})`} summary={monthlySubtotal} defaultOpen>
               {renderSectionList(monthlyBills, "No recurring monthly bills or active debts.", "all")}
             </BillSection>

@@ -529,15 +529,16 @@ export default function MainView() {
 
   return (
     <>
-      <View className="w-full text-center items-center flex-1 bg-my-white-light">
+      <View className="w-full flex-1 bg-my-white-light">
         {showLoading && <Loading text={loadingText} />}
-        <DraxProvider>
-          <ScrollView
-            className="w-full flex-1 min-h-0"
-            contentContainerClassName="grow items-center pb-6"
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-          >
+        <View className="flex-1 min-h-0 w-full items-center">
+          <DraxProvider>
+            <ScrollView
+              className="w-full flex-1"
+              contentContainerClassName="grow items-center pb-4"
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="handled"
+            >
             {content !== "DEBT" && content !== "SETTINGS" && (
               <>
                 <Header
@@ -588,22 +589,25 @@ export default function MainView() {
                 <SettingsContent settingsTab={settingsTab} onSettingsTabChange={setSettingsTab} />
               )
             )}
-          </ScrollView>
-        </DraxProvider>
-        {content === "BILLS" && (
-          <View className="w-full items-center pt-3 pb-1 px-4 border-t-2 border-my-black-dark/15 bg-my-white-light">
-            <Btn
-              color="red"
-              text="New Bill"
-              h="h-[2.5rem]"
-              onPress={() => {
-                setPaymentToEdit(null);
-                setShowPaymentInputs(true);
-              }}
-            />
-          </View>
-        )}
-        <ContentSelector content={content} setContent={setContent} />
+            </ScrollView>
+          </DraxProvider>
+        </View>
+        <View className="w-full shrink-0">
+          {content === "BILLS" && (
+            <View className="w-full items-center pt-2 pb-1 px-4 border-t-2 border-my-black-dark/15 bg-my-white-light">
+              <Btn
+                color="red"
+                text="New Bill"
+                h="h-[2.5rem]"
+                onPress={() => {
+                  setPaymentToEdit(null);
+                  setShowPaymentInputs(true);
+                }}
+              />
+            </View>
+          )}
+          <ContentSelector content={content} setContent={setContent} />
+        </View>
       </View>
       <ExtraPaymentModal
         payment={extraPaymentTarget}

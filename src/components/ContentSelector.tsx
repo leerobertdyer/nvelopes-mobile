@@ -19,10 +19,10 @@ export default function ContentSelector({
     content === "TRANSACTIONS";
 
   return (
-    <View className="w-full px-4 pt-3 pb-4 bg-my-white-light">
+    <View className="w-full px-4 pt-2 pb-0 bg-my-white-light">
       {mainView ? (
         <>
-          <View className="flex-row justify-around bg-my-white-base h-[3rem] w-full rounded-t-xl">
+          <View className="flex-row justify-around bg-my-white-base h-[2.5rem] w-full rounded-t-xl">
             <Pressable
               className={`justify-center px-2 w-[50%]
                 ${content === "NVELOPES" && "rounded-tl-xl bg-my-white-dark"}`}
@@ -46,7 +46,7 @@ export default function ContentSelector({
           </View>
           <View className="w-full h-[1px] bg-black" />
 
-          <View className="flex-row justify-around bg-my-white-base h-[3rem] w-full">
+          <View className="flex-row justify-around bg-my-white-base h-[2.5rem] w-full">
             <Pressable
               className={`justify-center px-2 w-[50%] ${content === "DEBT" && "bg-my-white-dark"}`}
               onPress={() => setContent("DEBT")}
@@ -67,7 +67,7 @@ export default function ContentSelector({
           </View>
           <View className="w-full h-[1px] bg-black" />
           <Pressable
-            className={`justify-center h-[3rem] w-full rounded-b-xl ${
+            className={`justify-center h-[2.5rem] w-full rounded-b-xl ${
               content === "TRANSACTIONS" ? "bg-my-white-dark" : "bg-my-white-base"
             }`}
             onPress={() => setContent("TRANSACTIONS")}
@@ -78,7 +78,7 @@ export default function ContentSelector({
           </Pressable>
         </>
       ) : (
-        <View className="flex-row justify-around bg-my-white-base h-[3rem] w-full rounded-xl">
+        <View className="flex-row justify-around bg-my-white-base h-[2.5rem] w-full rounded-xl">
           <Pressable
             className={`justify-center px-2 w-[50%]
             ${content === "BUDGET" && "rounded-tl-xl bg-my-white-dark"}`}
