@@ -13,6 +13,7 @@ import {
   updateBudgetStateAndDBB,
 } from "../firebase/editData";
 import { createTransactionId } from "../util/util";
+import { roundDollars } from "../util/bankStyleMoney";
 
 export function useEnvelopeActions() {
   const { user } = useAuth();
@@ -203,7 +204,7 @@ export function useEnvelopeActions() {
     try {
       const updatedTotal = amount === undefined ? envelope.spent : envelope.total - amountToTake;
       const newEnvelopes = envelopes.map((e) => (e.id === envelope.id ? { ...e, total: updatedTotal } : e));
-      const remainingBalancePlusTotal = totalSpendingBudget + amountToTake;
+      const remainingBalancePlusTotal = roundDollars(totalSpendingBudget + amountToTake);
       await editDatabaseWithTransaction({
         t: {
           id: createTransactionId(user),

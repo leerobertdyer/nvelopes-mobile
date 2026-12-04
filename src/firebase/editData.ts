@@ -3,6 +3,7 @@ import firestore, { FirebaseFirestoreTypes } from "@react-native-firebase/firest
 import type { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { budgetDataRef } from "./budgets";
 import { cleanPaymentsForFirebase } from "../util/util";
+import { roundDollars } from "../util/bankStyleMoney";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 type Timestamp = FirebaseFirestoreTypes.Timestamp;
@@ -65,7 +66,7 @@ export async function updateBudgetStateAndDBB(
   totalSpendingBudget: number,
   setTotalSpendingBudget: (totalSpendingBudget: number) => void,
 ) {
-  const newBudget = totalSpendingBudget + amount;
+  const newBudget = roundDollars(totalSpendingBudget + amount);
   await editTotalSpendingBudget(newBudget, budgetId);
   setTotalSpendingBudget(newBudget);
 }
@@ -131,7 +132,9 @@ export async function editPayDate(payDate: Date, budgetId: string) {
 
 export async function editTotalSpendingBudget(newTotal: number, budgetId: string) {
   try {
-    await budgetDataRef(budgetId).update({ totalSpendingBudget: newTotal });
+    // Defensive: always persist a clean cent-rounded value so float drift from any
+    // caller never lands in the DB as e.g. -0.000000003 (see roundDollars).
+    await budgetDataRef(budgetId).update({ totalSpendingBudget: roundDollars(newTotal) });
   } catch (error) {
     console.error("Firebase, editTotalSpendingBudget Failed", error);
   }

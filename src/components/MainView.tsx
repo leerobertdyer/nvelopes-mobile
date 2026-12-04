@@ -20,6 +20,7 @@ import {
   rollSnowballOnPayoff,
   type SurplusDisposition,
 } from "../util/util";
+import { roundDollars } from "../util/bankStyleMoney";
 import Loading from "./Loading";
 import { startOfDay } from "date-fns";
 import AddIncomeForm from "./Forms/AddIncomeForm";
@@ -295,7 +296,7 @@ export default function MainView() {
     let cascadePayoff: typeof pendingPayoff | null = null;
 
     if (remainder > 0 && surplus === "availableBudget") {
-      const newBudget = totalSpendingBudget + remainder;
+      const newBudget = roundDollars(totalSpendingBudget + remainder);
       setTotalSpendingBudget(newBudget);
       await addTransaction(
         {

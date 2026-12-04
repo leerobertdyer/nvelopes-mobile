@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { getDaysToNextPayDate } from "../../util/util";
+import { roundDollars } from "../../util/bankStyleMoney";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { Pressable, View } from "react-native";
 import { MyText } from "../MyText";
 import EditSpendingBudget from "../Forms/EditSpendingBudget";
 import MyIcon from "../MyIcon";
 export default function Header({ handleAddCash, handleSpendCash }: { handleSpendCash: () => void; handleAddCash: () => void }) {
-  const { totalSpendingBudget, payPeriodInterval, payDate } = useDatabase();
+  const { totalSpendingBudget: rawTotalSpendingBudget, payPeriodInterval, payDate } = useDatabase();
+  // Guard against tiny float drift from repeated add/subtract so the header never
+  // shows a false "-0.00" in red when the budget is actually exactly zero.
+  const totalSpendingBudget = roundDollars(rawTotalSpendingBudget);
   const [daysTillReset, setDaysTillReset] = useState(0);
   const [showEditSpendingBudget, setShowEditSpendingBudget] = useState(false);
 

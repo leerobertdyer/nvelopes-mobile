@@ -20,3 +20,15 @@ export function formatCentsForDisplay(cents: number): string {
   const dollars = (absCents / 100).toFixed(2);
   return cents < 0 ? `-${dollars}` : dollars;
 }
+
+/**
+ * Round a dollar amount to the nearest cent and normalize `-0` to `0`.
+ * Repeated float addition/subtraction on dollar amounts (e.g. budget math) can leave
+ * tiny residue like -0.00000000003, which is `< 0` (triggers "red") and formats via
+ * `.toFixed(2)` as the sign-confusing "-0.00". Use this anywhere a running dollar total
+ * is computed or displayed to keep it exactly zero instead.
+ */
+export function roundDollars(dollars: number): number {
+  const rounded = Math.round(dollars * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
+}

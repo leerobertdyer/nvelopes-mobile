@@ -8,6 +8,7 @@ import {
 } from "../../types";
 import { useAuth } from "../AuthContext/useAuth";
 import { useBudget } from "../BudgetContext/useBudget";
+import { roundDollars } from "../../util/bankStyleMoney";
 import firestore from "@react-native-firebase/firestore";
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 
@@ -126,7 +127,9 @@ export default function DatabaseProvider({
           }
 
           setIsNewUser(data.isNewUser ?? false);
-          setTotalSpendingBudget(data.totalSpendingBudget ?? 0);
+          // Sanitize legacy/drifted values from older writes so every consumer of
+          // totalSpendingBudget gets a clean cent-accurate number (no stray -0.00).
+          setTotalSpendingBudget(roundDollars(data.totalSpendingBudget ?? 0));
           setBackups(data.backups ?? null);
         } else {
           setDocumentExists(false);

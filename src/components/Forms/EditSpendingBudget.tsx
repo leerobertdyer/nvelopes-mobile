@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { editTotalSpendingBudget } from "../../firebase/editData";
+import { roundDollars } from "../../util/bankStyleMoney";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import MoneyInput from "../Payments/MoneyInput";
@@ -23,8 +24,9 @@ export default function EditSpendingBudget({ handleBack }: IProps) {
 
   async function manuallySetBudgetInDB() {
     if (!activeBudgetId) return;
-    await editTotalSpendingBudget(cashAmount, activeBudgetId);
-    setTotalSpendingBudget(cashAmount);
+    const rounded = roundDollars(cashAmount);
+    await editTotalSpendingBudget(rounded, activeBudgetId);
+    setTotalSpendingBudget(rounded);
     handleBack();
   }
 

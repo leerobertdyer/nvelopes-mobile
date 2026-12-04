@@ -2,6 +2,7 @@ import { View } from "react-native";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { Nvelope } from "../../types";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
+import { roundDollars } from "../../util/bankStyleMoney";
 import { MyText } from "../MyText";
 
 interface NvelopeHeaderProps {
@@ -23,10 +24,14 @@ export default function NvelopeHeader({
 }: NvelopeHeaderProps) {
   const { totalSpendingBudget } = useDatabase();
 
+  // Round so previewing an amount that exactly zeroes out a remainder/budget never
+  // flashes a false "-0.00" in red from float drift (see roundDollars).
   const envelopeRemainder = envelope.total - envelope.spent;
-  const displayedEnvelopeRemainder = envelopeRemainder + envelopeDelta;
-  const displayedBudget = totalSpendingBudget + budgetDelta;
-  const displayedOtherRemainder = otherEnvelope ? otherEnvelope.total - otherEnvelope.spent + otherEnvelopeDelta : 0;
+  const displayedEnvelopeRemainder = roundDollars(envelopeRemainder + envelopeDelta);
+  const displayedBudget = roundDollars(totalSpendingBudget + budgetDelta);
+  const displayedOtherRemainder = otherEnvelope
+    ? roundDollars(otherEnvelope.total - otherEnvelope.spent + otherEnvelopeDelta)
+    : 0;
 
   return (
     <View className="w-full">

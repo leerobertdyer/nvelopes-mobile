@@ -39,6 +39,7 @@ import {
   setSnowballAmount,
   type SurplusDisposition,
 } from "../util/util";
+import { roundDollars } from "../util/bankStyleMoney";
 import {
   computeUpdatedPayment,
   getSnowballAmount,
@@ -335,7 +336,7 @@ export default function Debt() {
     let cascadePayoff: typeof pendingPayoff | null = null;
 
     if (remainder > 0 && surplus === "availableBudget") {
-      const newBudget = totalSpendingBudget + remainder;
+      const newBudget = roundDollars(totalSpendingBudget + remainder);
       setTotalSpendingBudget(newBudget);
       await addTransaction(
         {

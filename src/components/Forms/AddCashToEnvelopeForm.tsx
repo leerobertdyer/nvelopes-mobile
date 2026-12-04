@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
+import { roundDollars } from "../../util/bankStyleMoney";
 import { Nvelope } from "../../types";
 import Btn from "../Buttons/Btn";
 import MoneyInput from "../Payments/MoneyInput";
@@ -33,7 +34,7 @@ export default function AddCashToEnvelopeForm({ envelope, addCashToEnvelope, han
         keyboardShouldPersistTaps="handled"
       >
         <View
-          className={`${totalSpendingBudget - cashAmount < 0 ? "bg-my-red-dark" : "bg-my-green-dark"} w-[90%] rounded-md p-6`}
+          className={`${roundDollars(totalSpendingBudget - cashAmount) < 0 ? "bg-my-red-dark" : "bg-my-green-dark"} w-[90%] rounded-md p-6`}
         >
           <MoneyInput id="add-cash-amount" label="" value={cashAmount} onChange={setCashAmount} placeholder="Amount" />
         </View>
