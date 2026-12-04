@@ -1,27 +1,25 @@
-import { Modal } from "react-native";
-import { View } from "react-native-reanimated/lib/typescript/Animated";
+import { Modal, View } from "react-native";
 import { MyText } from "../../components/MyText";
 import Btn from "../../components/Buttons/Btn";
 import Toast from "react-native-toast-message";
 import { useAuth } from "../../context/AuthContext/useAuth";
 import { useBudget } from "../../context/BudgetContext/useBudget";
-import { getBudgetMeta, removeMemberFromBudget } from "../../firebase/budgets";
-import { BudgetMeta } from "../../types";
+import { removeMemberFromBudget } from "../../firebase/budgets";
 
 interface IMemberToRemove {
   isLeavingBudget: boolean;
   memberToRemove: string;
+  memberDisplayName: string;
   setMemberToRemove: (s: string | null) => void;
-  setBudgetMeta: (b: BudgetMeta) => void;
 }
 export default function MemberToRemove({
   isLeavingBudget,
   memberToRemove,
+  memberDisplayName,
   setMemberToRemove,
-  setBudgetMeta,
 }: IMemberToRemove) {
   const { user } = useAuth();
-  const { activeBudgetId } = useBudget();
+  const { activeBudgetId, refetchBudgets } = useBudget();
 
   async function handleRemoveMemberConfirm() {
     if (!user || !activeBudgetId || !memberToRemove) return;
@@ -33,16 +31,7 @@ export default function MemberToRemove({
       );
       setMemberToRemove(null);
       if (ok) {
-        const meta = await getBudgetMeta(activeBudgetId);
-        if (meta)
-          setBudgetMeta({
-            id: activeBudgetId,
-            name: meta.name,
-            ownerId: meta.ownerId,
-            memberIds: meta.memberIds,
-            memberEmails: meta.memberEmails,
-            createdAt: meta.createdAt,
-          });
+        await refetchBudgets();
         Toast.show({ type: "success", text1: "Member removed" });
       } else {
         Toast.show({ type: "error", text1: "Failed to remove member" });
@@ -57,7 +46,7 @@ export default function MemberToRemove({
         <View className="bg-my-blue-dark h-fit w-full justify-center items-center py-8 gap-4">
           <View className="text-center w-full">
             <MyText className="text-xl text-my-white-dark mb-2 bg-my-red-dark w-full text-center">
-              Remove {memberToRemove}?
+              Remove {memberDisplayName}?
             </MyText>
             <MyText className="text-my-white-light text-center">
               They will lose access to this budget.

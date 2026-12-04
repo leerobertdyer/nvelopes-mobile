@@ -33,7 +33,6 @@ import PaymentMap from "./Payments/PaymentMap";
 import { MyText } from "./MyText";
 import Btn from "./Buttons/Btn";
 import Header from "./Nav/Header";
-import { navigationRef } from "../../App";
 import Toast from "react-native-toast-message";
 import { applyAmountToTotal, computeUpdatedPayment, getOriginalIdFromVirtualId, togglePaidDates } from "../util/paymentUtils";
 import { SNOWBALL_PAYMENT_ID } from "../constants";
@@ -42,7 +41,7 @@ import { DraxProvider } from "react-native-drax";
 import ContentSelector from "./ContentSelector";
 import Debt from "../screens/Debt";
 import Settings from "../screens/Settings";
-import BudgetSettings from "../screens/budgets/BudgetSettings";
+import type { SettingsTab } from "./SettingsTabBar";
 import SpendCashForm from "./Forms/SpendCashForm";
 import Spacer from "./Spacer";
 
@@ -76,7 +75,7 @@ export default function MainView() {
   const [showLoading, setShowLoading] = useState(false);
   const [showClearEnvelopes, setShowClearNvelopes] = useState(false);
   const [dismissedDuePayments, setDismissedDuePayments] = useState<Set<string>>(new Set());
-  const [showBudgetSettings, setShowBudgetSettings] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("ACCOUNT");
   const [pendingPayoff, setPendingPayoff] = useState<{
     paidOffPayment: Payment;
     paymentsAtPayoff: Payment[];
@@ -393,8 +392,6 @@ export default function MainView() {
     Toast.show({ type: "success", text1: spending ? "Cash removed from budget" : "Cash added to budget" });
   }
 
-  if (showBudgetSettings) return <BudgetSettings handleClose={() => setShowBudgetSettings(false)} />;
-
   if (showClearEnvelopes)
     return (
       <View className="justify-center items-center bg-my-blue-dark h-fit w-full m-auto p-6">
@@ -537,18 +534,20 @@ export default function MainView() {
                 <Header
                   handleAddCash={() => setIsAddingCash(true)}
                   handleSpendCash={() => setIsSpendingCash(true)}
-                  showBudgetSettings={() => setShowBudgetSettings(true)}
+                  showBudgetSettings={() => {
+                    setSettingsTab("BUDGET");
+                    setContent("SETTINGS");
+                  }}
                 />
                 <Spacer h={2} />
 
                 {!payDate && (
                   <Pressable
                     className="mb-4"
-                    onPress={() =>
-                      (navigationRef.navigate as Function)("Settings", {
-                        showEditMenu: true,
-                      })
-                    }
+                    onPress={() => {
+                      setSettingsTab("BUDGET");
+                      setContent("SETTINGS");
+                    }}
                   >
                     <MyText className="text-my-green-light underline text-center">Set your pay date in Settings</MyText>
                     <MyText className="text-sm text-my-white-light text-center">
@@ -570,7 +569,9 @@ export default function MainView() {
             ) : content === "DEBT" ? (
               <Debt />
             ) : (
-              content === "SETTINGS" && <Settings />
+              content === "SETTINGS" && (
+                <Settings settingsTab={settingsTab} onSettingsTabChange={setSettingsTab} />
+              )
             )}
           </ScrollView>
         </DraxProvider>

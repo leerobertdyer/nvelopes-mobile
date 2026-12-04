@@ -40,10 +40,10 @@ export default function Header({
 
   if (showEditSpendingBudget) return <EditSpendingBudget handleBack={() => setShowEditSpendingBudget(false)} />;
 
-  function BackButton() {
+  function BudgetNameButton() {
     return (
       <Pressable onPress={showBudgetSettings} className="w-full flex-row justify-center items-start gap-2 mb-4">
-        <MyIcon type="BACK" size={20} />
+        <MyIcon type="EDIT" size={20} color="#2b4c7e" />
         <MyText className="text-md font-semibold text-my-blue-dark mb-2 w-fit">{activeBudgetName}</MyText>
       </Pressable>
     );
@@ -105,7 +105,7 @@ export default function Header({
 
   return (
     <View className="w-full mb-2">
-      <BackButton />
+      <BudgetNameButton />
       <View className="flex-row justify-center items-center gap-2 w-screen px-6">
         <DayCounter />
         <View className="flex-row justify-start items-center gap-[2px]">

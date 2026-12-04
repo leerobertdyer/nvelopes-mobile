@@ -14,7 +14,7 @@ export default function BudgetSelector({ setShowBudgetSelector }: IBudgetSelecto
     <Modal>
       <View className="w-full h-full bg-my-black-base">
         <View className="w-full m-auto gap-8">
-          <MyText className="text-xs text-center text-my-black-dark">Select A Budget</MyText>
+          <MyText className="text-xs text-center text-my-white-light">Select A Budget</MyText>
           <Picker
             style={{
               width: "100%",

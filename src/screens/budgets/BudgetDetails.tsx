@@ -27,15 +27,19 @@ import { format } from "date-fns";
 import MyIcon from "../../components/MyIcon";
 import firestore from "@react-native-firebase/firestore";
 import BudgetSettingsFields from "../../components/Forms/BudgetSettingsFields";
-import Spacer from "../../components/Spacer";
-
 const { Timestamp } = firestore;
 
 interface IBudgetDetails {
   setShowDeleteBudgetConfirm: (b: boolean) => void;
+  onSwitchBudget: () => void;
+  onNewBudget: () => void;
 }
 
-export default function BudgetDetails({ setShowDeleteBudgetConfirm }: IBudgetDetails) {
+export default function BudgetDetails({
+  setShowDeleteBudgetConfirm,
+  onSwitchBudget,
+  onNewBudget,
+}: IBudgetDetails) {
   const { user } = useAuth();
   const { activeBudgetId, budgets, refetchBudgets } = useBudget();
   const { setPayments, setEnvelopes, setTotalSpendingBudget, payDate, payPeriodInterval, setPayDate, setPayPeriodInterval } =
@@ -45,7 +49,8 @@ export default function BudgetDetails({ setShowDeleteBudgetConfirm }: IBudgetDet
   const [sharing, setSharing] = useState(false);
   const [shareEmail, setShareEmail] = useState("");
   const [showShareBudgetModal, setShowShareBudgetModal] = useState(false);
-  const [memberToRemove, setMemberToRemove] = useState(""); // TODO
+  const [memberToRemove, setMemberToRemove] = useState<string | null>(null);
+  const [isRemovingMember, setIsRemovingMember] = useState(false);
   const [showLeaveBudgetConfirm, setShowLeaveBudgetConfirm] = useState(false);
   const [isLeavingBudget, setIsLeavingBudget] = useState(false);
   const [selectedSafeBackup, setSelectedSafeBackup] = useState<(BackupData & { id: string }) | null>(null);
@@ -189,7 +194,7 @@ export default function BudgetDetails({ setShowDeleteBudgetConfirm }: IBudgetDet
       <LeaveBudgetModal
         isLeavingBudget={isLeavingBudget}
         setIsLeavingBudget={setIsLeavingBudget}
-        setShowLeaveBudgetConfirm={setShowDeleteBudgetConfirm}
+        setShowLeaveBudgetConfirm={setShowLeaveBudgetConfirm}
       />
     );
 
@@ -202,65 +207,7 @@ export default function BudgetDetails({ setShowDeleteBudgetConfirm }: IBudgetDet
       />
     );
 
-  function BudgetSettingsHeader() {
-    return (
-      <Pressable
-        className={`w-full flex-row justify-center items-center gap-2 ${showEditBudget && "mb-4"}`}
-        onPress={showEditBudget ? () => setShowEditBudget(false) : () => setShowEditBudget(true)}
-      >
-        <MyText className="text-2xl text-center">{showEditBudget ? `Edit ${budget!.name}` : "Budget Settings"}</MyText>
-        <MyIcon type={showEditBudget ? "X" : "EDIT"} size={20} strokeWidth={showEditBudget ? 8 : 2} />
-      </Pressable>
-    );
-  }
-
-  function BudgetCurrentState() {
-    return (
-      <View className="items-center w-[20rem] justify-between">
-        <View className="flex-row justify-between w-[20rem] border-b-[2px]">
-          <MyText className="text-my-black-light">Name:</MyText>
-          <MyText className="text-my-black-dark" numberOfLines={1}>
-            {budget!.name}
-          </MyText>
-        </View>
-        <View className="flex-row justify-between w-[20rem] border-b-[2px]">
-          <MyText className="text-my-black-light">Budget Period: </MyText>
-          <MyText className="text-my-black-dark">{payPeriodInterval?.toLowerCase()}</MyText>
-        </View>
-        <View className="flex-row justify-between w-[20rem] border-b-[2px]">
-          <MyText className="text-my-black-light">Paydate: </MyText>
-          <MyText className="text-my-black-dark">{format(payDate!.toDate(), "E MM-dd-yy")}</MyText>
-        </View>
-      </View>
-    );
-  }
-
-  function BudgetMemberDisplay() {
-    return (
-      <View className="w-full max-w-[20rem] gap-1 bg-my-white-dark/30 rounded-md mb-2">
-        <View className="bg-my-black-base rounded-t-md gap-2 py-2">
-          <MyText className="text-xs text-center text-my-white-light">Members</MyText>
-        </View>
-        <View className="p-4">
-          {budget!.memberIds
-            .filter((id) => id !== budget!.ownerId)
-            .map((mid) => (
-              <Pressable
-                key={mid}
-                className="flex flex-row items-center justify-center gap-2 py-1 text-my-white-dark text-sm"
-                onPress={() => {
-                  console.log("WTH: ", mid);
-                  setMemberToRemove(mid);
-                }}
-              >
-                <MyText className="text-my-black-dark w-fit">{budget!.memberEmails?.[mid] ?? mid.slice(0, 8) + "…"}</MyText>
-                <FontAwesome name="trash" size={18} color="#ad0241" />
-              </Pressable>
-            ))}
-        </View>
-      </View>
-    );
-  }
+  const nonOwnerMembers = budget!.memberIds.filter((id) => id !== budget!.ownerId);
 
   function ShareBudgetModal() {
     return (
@@ -364,53 +311,158 @@ export default function BudgetDetails({ setShowDeleteBudgetConfirm }: IBudgetDet
   if (selectedSafeBackup) return <BackupSelectionConfirmScreen />;
 
   return (
-    <View className="w-full items-center gap-2 py-[1rem] bg-my-white-dark/20">
-      <BudgetSettingsHeader />
-      <View className="w-full gap-2 items-center">
-        {!showEditBudget && payDate ? (
-          <>
-            <BudgetCurrentState />
-            <Spacer h={2} />
-          </>
-        ) : (
-          payDate && (
-            <BudgetSettingsFields
-              budgetMeta={budget}
-              mode="edit"
-              intervalValue={newBudgetInterval}
-              onIntervalChange={(i) => {
-                setNewBudgetInterval(i);
-              }}
-              payDate={newBudgetPayDate?.toDate() ?? payDate.toDate()}
-              onPayDateChange={(d) => setNewBudgetPayDate(Timestamp.fromDate(new Date(d.year, d.month-1, d.day)))}
-              intervalLabel="Pay period interval"
-              onSave={handleSave}
-            />
-          )
-        )}
-        {isOwner && budget!.memberIds.filter((id) => id !== budget!.ownerId).length > 0 && <BudgetMemberDisplay />}
+    <View className="w-full gap-4 pb-4">
+      {showShareBudgetModal && isOwner && <ShareBudgetModal />}
+      {memberToRemove && isOwner && (
+        <MemberToRemove
+          isLeavingBudget={isRemovingMember}
+          memberToRemove={memberToRemove}
+          memberDisplayName={budget!.memberEmails?.[memberToRemove] ?? memberToRemove.slice(0, 8) + "…"}
+          setMemberToRemove={(id) => {
+            setMemberToRemove(id);
+            if (!id) setIsRemovingMember(false);
+          }}
+        />
+      )}
+
+      {/* Active Budget */}
+      <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+        <Pressable
+          onPress={() => (showEditBudget ? setShowEditBudget(false) : setShowEditBudget(true))}
+          className="bg-my-blue-dark px-4 py-2.5 flex-row items-center justify-between"
+        >
+          <MyText className="text-my-white-light text-base font-bold">Active Budget</MyText>
+          <MyIcon type={showEditBudget ? "X" : "EDIT"} size={18} color="#fff2d9" strokeWidth={showEditBudget ? 8 : 2} />
+        </Pressable>
+        <View className="bg-my-white-dark/40 px-4 py-3 gap-3">
+          {!showEditBudget && payDate ? (
+            <>
+              <View className="flex-row justify-between">
+                <MyText className="text-my-black-light text-xs">Name</MyText>
+                <MyText className="text-my-black-dark font-semibold" numberOfLines={1}>
+                  {budget!.name}
+                </MyText>
+              </View>
+              <View className="flex-row justify-between">
+                <MyText className="text-my-black-light text-xs">Pay period</MyText>
+                <MyText className="text-my-black-dark">{payPeriodInterval?.toLowerCase()}</MyText>
+              </View>
+              <View className="flex-row justify-between">
+                <MyText className="text-my-black-light text-xs">Pay date</MyText>
+                <MyText className="text-my-black-dark">{format(payDate.toDate(), "E MM-dd-yy")}</MyText>
+              </View>
+            </>
+          ) : (
+            payDate && (
+              <BudgetSettingsFields
+                budgetMeta={budget}
+                mode="edit"
+                intervalValue={newBudgetInterval}
+                onIntervalChange={(i) => setNewBudgetInterval(i)}
+                payDate={newBudgetPayDate?.toDate() ?? payDate.toDate()}
+                onPayDateChange={(d) =>
+                  setNewBudgetPayDate(Timestamp.fromDate(new Date(d.year, d.month - 1, d.day)))
+                }
+                intervalLabel="Pay period interval"
+                onSave={handleSave}
+              />
+            )
+          )}
+          {!showEditBudget && (
+            <View className="gap-2 pt-1 border-t border-my-black-dark/15">
+              <Btn text="Switch Budget" h="h-[2.5rem]" color="gold" onPress={onSwitchBudget} />
+              <Btn text="New Budget" h="h-[2.5rem]" color="green" onPress={onNewBudget} />
+            </View>
+          )}
+        </View>
       </View>
 
-      <View className="w-full gap-4">
-        {activeBudgetId && !showEditBudget && (
-          <>
-            {showShareBudgetModal && isOwner && <ShareBudgetModal />}
+      {/* Sharing & Members */}
+      {(isOwner || nonOwnerMembers.length > 0) && !showEditBudget && (
+        <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+          <View className="bg-my-green-dark px-4 py-2.5">
+            <MyText className="text-my-white-light text-base font-bold">Sharing & Members</MyText>
+          </View>
+          <View className="bg-my-white-dark/40 px-4 py-3 gap-3">
             {isOwner && (
+              <Btn
+                subtle
+                text="Share by email"
+                h="h-[2.5rem]"
+                color="green"
+                onPress={() => setShowShareBudgetModal(true)}
+              />
+            )}
+            {nonOwnerMembers.length > 0 && (
               <View className="gap-2">
-                <Btn subtle text="Share budget" h="h-[2.5rem]" color="green" onPress={() => setShowShareBudgetModal(true)} />
-                {safeBackups.length > 0 && !showEditBudget && (
-                  <Btn subtle color="gold" text="Revert To Backup" h="h-[2.5rem]" onPress={() => setShowBackupModal(true)} />
-                )}
-                <Btn subtle text="Delete this budget" h="h-[2.5rem]" color="red" onPress={() => setShowDeleteBudgetConfirm(true)} />
-                {isMember && (
-                  <Btn subtle text="Leave this budget" h="h-[2.5rem]" color="red" onPress={() => setShowLeaveBudgetConfirm(true)} />
-                )}
+                <MyText className="text-my-black-light text-xs">Members</MyText>
+                {nonOwnerMembers.map((mid) => (
+                  <View key={mid} className="flex-row items-center justify-between py-1">
+                    <MyText className="text-my-black-dark text-sm flex-1" numberOfLines={1}>
+                      {budget!.memberEmails?.[mid] ?? mid.slice(0, 8) + "…"}
+                    </MyText>
+                    {isOwner && (
+                      <Pressable onPress={() => setMemberToRemove(mid)} hitSlop={8} className="pl-2">
+                        <FontAwesome name="trash" size={18} color="#ad0241" />
+                      </Pressable>
+                    )}
+                  </View>
+                ))}
               </View>
             )}
-          </>
-        )}
-      </View>
-      <UndoLastRestoreScreen />
+          </View>
+        </View>
+      )}
+
+      {/* Backups */}
+      {isOwner && !showEditBudget && (safeBackups.length > 0 || asyncStorageBackup) && (
+        <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+          <View className="bg-my-black-light px-4 py-2.5">
+            <MyText className="text-my-white-light text-base font-bold">Backups</MyText>
+          </View>
+          <View className="bg-my-white-dark/40 px-4 py-3 gap-3">
+            {safeBackups.length > 0 && (
+              <Btn
+                subtle
+                color="gold"
+                text="Revert to backup"
+                h="h-[2.5rem]"
+                onPress={() => setShowBackupModal(true)}
+              />
+            )}
+            <UndoLastRestoreScreen />
+          </View>
+        </View>
+      )}
+
+      {/* Danger zone */}
+      {!showEditBudget && (isOwner || isMember) && (
+        <View className="w-full rounded-md border-2 border-my-red-dark overflow-hidden bg-white">
+          <View className="bg-my-red-dark px-4 py-2.5">
+            <MyText className="text-my-white-light text-base font-bold">Danger Zone</MyText>
+          </View>
+          <View className="bg-my-white-dark/40 px-4 py-3 gap-2">
+            {isOwner && (
+              <Btn
+                subtle
+                text="Delete this budget"
+                h="h-[2.5rem]"
+                color="red"
+                onPress={() => setShowDeleteBudgetConfirm(true)}
+              />
+            )}
+            {isMember && (
+              <Btn
+                subtle
+                text="Leave this budget"
+                h="h-[2.5rem]"
+                color="red"
+                onPress={() => setShowLeaveBudgetConfirm(true)}
+              />
+            )}
+          </View>
+        </View>
+      )}
     </View>
   );
 }
