@@ -1,6 +1,7 @@
 import firestore from "@react-native-firebase/firestore";
 import type { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { MONTHLY, BUDGET_DATA_DOC_ID } from "../constants";
+import { buildDemoSeedPayload } from "./demoSeedData";
 import type { BudgetMeta, Interval, NvelopesTransaction } from "../types";
 
 type User = FirebaseAuthTypes.User;
@@ -231,10 +232,21 @@ export async function completeDemoWithDefaults(user: User): Promise<string | nul
   try {
     const now = new Date();
     const defaultPayDate = firestore.Timestamp.fromDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    const seed = buildDemoSeedPayload(now);
     const budgetId = await createFirstBudget(user);
     if (!budgetId) return null;
     const dataRef = budgetDataRef(budgetId);
-    await dataRef.update({ payDate: defaultPayDate, isNewUser: false });
+    const userBudgetRef = firestore().doc(`users/${user.uid}/budgets/${budgetId}`);
+    await dataRef.update({
+      payDate: defaultPayDate,
+      payPeriodInterval: seed.payPeriodInterval,
+      isNewUser: false,
+      envelopes: seed.envelopes,
+      payments: seed.payments,
+      totalSpendingBudget: seed.totalSpendingBudget,
+    });
+    await budgetRef(budgetId).update({ name: seed.budgetName });
+    await userBudgetRef.update({ name: seed.budgetName });
     return budgetId;
   } catch (error) {
     console.error("completeDemoWithDefaults failed:", error);

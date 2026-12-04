@@ -36,6 +36,12 @@ export default function FirstTimeSetup() {
       return;
     }
     await setActiveBudgetId(budgetId);
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    setPayDate(Timestamp.fromDate(monthStart));
+    setPayPeriodInterval(MONTHLY);
+    setDocumentExists(true);
     await refetchBudgets();
     setIsSubmitting(false);
     navigationRef.navigate("Home" as never);
@@ -102,7 +108,7 @@ export default function FirstTimeSetup() {
           onPress={handleSubmit}
           disabled={isSubmitting}
         />
-        <Btn color="red" text="Skip — explore with demo data" onPress={handleSkip} disabled={isSubmitting} />
+        <Btn color="red" text="Skip setup — load sample budget" onPress={handleSkip} disabled={isSubmitting} />
       </View>
     </ScrollView>
   );
