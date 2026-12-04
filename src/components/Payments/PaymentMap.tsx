@@ -4,7 +4,7 @@ import Entypo from "@expo/vector-icons/Entypo";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { Payment } from "../../types";
 import { BIWEEKLY, MONTHLY, ONE_TIME, SPLIT, WEEKLY, YEARLY } from "../../constants";
-import { deriveIsPaid, getEffectivePaymentAmount } from "../../util/util";
+import { deriveIsPaid, getEffectivePaymentAmount, removeVirtualIdPortion } from "../../util/util";
 import { MyText } from "../MyText";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import ActionButtonBar from "../Buttons/ActionButtonBar";
@@ -126,6 +126,8 @@ export default function PaymentMap({
     const isExpanded = expandedPaymentId === p.id;
     const paymentForToggle = resolvePaymentForPaidToggle(p, paymentsThisPeriod);
     const isPaid = deriveIsPaid(paymentForToggle);
+    const storedDebt =
+      p.type === "DEBT" ? payments.find((pay) => pay.id === removeVirtualIdPortion(p)) : undefined;
     const dueLabel =
       dueLabelFormat === "yearly" || dueLabelFormat === "all"
         ? format(p.dueDate.toDate(), "MMM d")
@@ -158,16 +160,20 @@ export default function PaymentMap({
           </View>
 
           <View className="items-end mr-2 shrink-0">
-            {p.total != null ? (
-              <MyText
-                className={`text-sm font-bold ${isPaid ? "text-my-black-light" : "text-my-green-dark"}`}
-              >{`$${Math.ceil(getEffectivePaymentAmount(p))}`}</MyText>
+            {storedDebt != null ? (
+              <>
+                <MyText
+                  className={`text-sm font-bold ${isPaid ? "text-my-black-light" : "text-my-green-dark"}`}
+                >{`$${getEffectivePaymentAmount(storedDebt).toFixed(2)}`}</MyText>
+                {storedDebt.total != null && (
+                  <MyText className="text-[10px] text-my-black-light">{`$${storedDebt.total.toFixed(2)} remaining`}</MyText>
+                )}
+              </>
             ) : (
               <MyText className={`text-sm font-bold ${isPaid ? "text-my-black-light" : "text-my-green-dark"}`}>
                 ${getEffectivePaymentAmount(p).toFixed(2)}
               </MyText>
             )}
-            {p.total != null && <MyText className="text-[10px] text-my-black-light">{`$${Math.ceil(p.total)} remaining`}</MyText>}
           </View>
 
           <View className={`rounded px-1.5 py-0.5 mr-1 ${isPaid ? "bg-my-green-dark/25" : "bg-my-red-dark/15"}`}>
@@ -185,7 +191,7 @@ export default function PaymentMap({
             onTogglePaid={() => handleUpdatePaid(paymentForToggle)}
             onEdit={() => handleEditBill(p)}
             onDelete={() => handleDeleteBill(p)}
-            onExtra={p.type === "DEBT" && (p.total ?? 0) > 0 ? () => handleExtraPayment(p) : undefined}
+            onExtra={storedDebt && (storedDebt.total ?? 0) > 0 ? () => handleExtraPayment(storedDebt) : undefined}
           />
         )}
       </View>
