@@ -18,6 +18,7 @@ interface MoneyInputProps {
   placeholder?: string;
   allowNegative?: boolean;
   w?: string;
+  surface?: "saturated" | "light";
 }
 
 export default function MoneyInput({
@@ -28,7 +29,12 @@ export default function MoneyInput({
   placeholder = "0.00",
   allowNegative = false,
   w = "w-[90%]",
+  surface = "saturated",
 }: MoneyInputProps) {
+  const fieldClass =
+    surface === "light"
+      ? "bg-white border-2 border-my-black-dark rounded-md p-2 w-full max-w-[20rem] text-my-black-dark text-center"
+      : "bg-my-white-light border-2 border-my-white-dark rounded-md p-2 w-full max-w-[20rem] text-my-black-dark text-center";
   const inputRef = useRef<TextInput>(null);
   const cents = dollarsToCents(value);
   const displayStr = formatCentsForDisplay(cents);
@@ -77,7 +83,7 @@ export default function MoneyInput({
       {label != null && label !== "" && (
         <MyText
           className={`
-          ${labelColor === "black" ? "text-my-black-dark" : "text-my-white-light"}
+          ${surface === "light" || labelColor === "black" ? "text-my-black-dark" : "text-my-white-light"}
           p-2 w-full 
           text-center`}
         >
@@ -93,7 +99,7 @@ export default function MoneyInput({
             onChangeText={handleChangeText}
             placeholder={placeholder}
             selection={{ start: displayStr.length, end: displayStr.length }}
-            className="bg-my-white-light border-2 border-my-white-dark rounded-md p-2 w-full max-w-[20rem] text-my-black-dark text-center"
+            className={fieldClass}
           />
           <Pressable
             onPress={() => {
@@ -114,7 +120,7 @@ export default function MoneyInput({
           onChangeText={handleChangeText}
           placeholder={placeholder}
           selection={{ start: displayStr.length, end: displayStr.length }}
-          className="bg-my-white-light border-2 border-my-white-dark rounded-md p-2 w-full max-w-[20rem] text-my-black-dark text-center"
+          className={fieldClass}
         />
       )}
     </View>

@@ -339,6 +339,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
             <MyText className="text-center text-my-black-dark">What is this payment called?</MyText>
             <Input
               id="name"
+              surface="light"
               value={newPayment.name}
               placeholder="Enter payment name"
               onChange={(e) =>
@@ -355,6 +356,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
           <View className="w-full max-w-md gap-4 items-center">
             <MoneyInput
               id="amount"
+              surface="light"
               label="Payment amount"
               value={newPayment.amount ?? 0}
               onChange={(amount) => {
@@ -395,6 +397,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
           <View className="w-full max-w-md">
             <MoneyInput
               id="total"
+              surface="light"
               label="Total owed"
               value={newPayment.total ?? 0}
               onChange={(total) =>
@@ -413,6 +416,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
             <MyText className="text-my-black-dark text-center">Annual interest rate (optional)</MyText>
             <Input
               id="interestRate"
+              surface="light"
               numeric
               value={interestRateInput}
               onChange={(text) => {
@@ -438,13 +442,13 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
         {currentStep === "interval" && (
           <View className="w-full max-w-md gap-3 items-center">
             <MyText className="text-my-black-dark">How often is this payment due?</MyText>
+            <View className="w-full rounded-md border-2 border-my-black-dark bg-white overflow-hidden">
             <Picker
               selectedValue={newPayment.interval || ""}
               onValueChange={(e) => handleSetNewInterval(e.toUpperCase() as Interval)}
               style={{
                 width: "100%",
-                backgroundColor: "#fff2d9",
-                borderRadius: 9,
+                backgroundColor: "#ffffff",
               }}
             >
               <Picker.Item value="" enabled={false} label="-- Select frequency --" />
@@ -453,6 +457,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
               <Picker.Item value={BIWEEKLY} label="Bi-Weekly" />
               <Picker.Item value={YEARLY} label="Yearly" />
             </Picker>
+            </View>
           </View>
         )}
 
