@@ -534,10 +534,6 @@ export default function MainView() {
                 <Header
                   handleAddCash={() => setIsAddingCash(true)}
                   handleSpendCash={() => setIsSpendingCash(true)}
-                  showBudgetSettings={() => {
-                    setSettingsTab("BUDGET");
-                    setContent("SETTINGS");
-                  }}
                 />
                 <Spacer h={2} />
 

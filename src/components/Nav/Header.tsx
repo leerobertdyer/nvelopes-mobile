@@ -11,22 +11,16 @@ import { Pressable, View } from "react-native";
 import { MyText } from "../MyText";
 import EditSpendingBudget from "../Forms/EditSpendingBudget";
 import MyIcon from "../MyIcon";
-import { useBudget } from "../../context/BudgetContext/useBudget";
-
 export default function Header({
   handleAddCash,
   handleSpendCash,
-  showBudgetSettings,
 }: {
   handleSpendCash: () => void;
   handleAddCash: () => void;
-  showBudgetSettings: () => void;
 }) {
   const { totalSpendingBudget, payPeriodInterval, payDate } = useDatabase();
   const [daysTillReset, setDaysTillReset] = useState(0);
   const [showEditSpendingBudget, setShowEditSpendingBudget] = useState(false);
-  const { activeBudgetId, budgets } = useBudget();
-  const activeBudgetName = budgets.find((b) => b.id === activeBudgetId)?.name ?? "Budget";
 
   // Handle Display for payPeriod and remaining Budget
   useEffect(() => {
@@ -39,15 +33,6 @@ export default function Header({
   }, [payPeriodInterval, payDate, totalSpendingBudget]);
 
   if (showEditSpendingBudget) return <EditSpendingBudget handleBack={() => setShowEditSpendingBudget(false)} />;
-
-  function BudgetNameButton() {
-    return (
-      <Pressable onPress={showBudgetSettings} className="w-full flex-row justify-center items-center gap-2 mb-4">
-        <MyText className="text-md font-semibold text-my-blue-dark w-fit">{activeBudgetName}</MyText>
-        <MyIcon type="EDIT" size={20} color="#2b4c7e" />
-      </Pressable>
-    );
-  }
 
   function DayCounter() {
     return (
@@ -105,7 +90,6 @@ export default function Header({
 
   return (
     <View className="w-full mb-2">
-      <BudgetNameButton />
       <View className="flex-row justify-center items-center gap-2 w-screen px-6">
         <DayCounter />
         <View className="flex-row justify-start items-center gap-[2px]">

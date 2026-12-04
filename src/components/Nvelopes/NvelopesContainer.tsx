@@ -27,7 +27,8 @@ const emptyEnvelope: Nvelope = {
 
 export default function Nvelopes() {
   const { envelopes, setEnvelopes } = useDatabase();
-  const { activeBudgetId } = useBudget();
+  const { activeBudgetId, budgets } = useBudget();
+  const activeBudgetName = budgets.find((b) => b.id === activeBudgetId)?.name ?? "Budget";
   const { loadingText, saveNewEnvelope } = useEnvelopeActions();
 
   const [selectedEnvelopeId, setSelectedEnvelopeId] = useState<string | null>(null);
@@ -49,9 +50,14 @@ export default function Nvelopes() {
 
   return (
     <View className="justify-between items-center w-full flex-1 mb-4">
-      <View className="w-full bg-my-black-light px-4 py-2 items-center mb-2 flex-row justify-center gap-2">
-        <MyText className="text-my-white-light/70 text-xs uppercase">Nvelopes Total</MyText>
-        <MyText className="text-lg font-bold  text-my-green-light">${nvelopesTotal.toFixed(2)}</MyText>
+      <View className="w-full bg-my-black-light px-4 py-2.5 mb-2 flex-row items-center justify-between gap-3">
+        <MyText numberOfLines={1} className="text-my-white-light text-sm font-semibold shrink flex-1">
+          {activeBudgetName}
+        </MyText>
+        <View className="flex-row items-center gap-2 shrink-0">
+          <MyText className="text-my-white-light/70 text-xs uppercase">Nvelopes Total</MyText>
+          <MyText className="text-lg font-bold text-my-green-light">${nvelopesTotal.toFixed(2)}</MyText>
+        </View>
       </View>
       {envelopes.length > 0 && (
         <DraggableNvelope

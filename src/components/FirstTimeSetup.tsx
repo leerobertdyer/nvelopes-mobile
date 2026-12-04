@@ -78,7 +78,7 @@ export default function FirstTimeSetup() {
 
   return (
     <ScrollView className="h-full w-full bg-my-black-dark text-my-white-light" keyboardShouldPersistTaps="handled">
-      {user && <Header handleAddCash={() => {}} handleSpendCash={() => {}} showBudgetSettings={() => {}} />}
+      {user && <Header handleAddCash={() => {}} handleSpendCash={() => {}} />}
       <View className="items-center justify-center gap-5 p-6">
         <MyText className="text-center text-lg text-white">Set up your budget</MyText>
         <MyText className="text-center text-sm text-my-white-dark px-2">
