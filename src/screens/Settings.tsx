@@ -118,165 +118,157 @@ export function SettingsContent({
 
   if (showDeleteAccountConfirm) {
     return (
-        <ConfirmOverlay variant="screen">
-          {!deletePasswordStep ? (
-            <>
-              <MyText className="text-xl text-my-red-dark font-bold text-center">Are you sure?</MyText>
-              <MyText className="text-my-black-dark text-center text-sm">
-                This will permanently delete your account and all your data (nvelopes, payments, backups).
-              </MyText>
-              <MyText className="text-my-red-dark font-bold text-center">This cannot be undone.</MyText>
-              <MyText className="text-my-black-light text-xs text-center">
-                To confirm, you may see a Google sign-in window or be asked for your password, depending on how you
-                signed up.
-              </MyText>
-            </>
-          ) : (
-            <>
-              <MyText className="text-xl text-my-red-dark font-bold text-center">Enter your password</MyText>
-              <MyText className="text-my-black-dark text-center text-sm">Confirm your identity to delete your account.</MyText>
-              <Input
-                id="deletePassword"
-                surface="light"
-                label="Password"
-                placeholder="Enter your password"
-                value={deletePassword}
-                onChange={(e) => setDeletePassword(e)}
-              />
-            </>
-          )}
-          {isDeletingAccount && <MyText className="text-my-black-light text-sm">Deleting…</MyText>}
-          <View className="gap-2 w-full mt-1">
-            <Btn
-              color="gold"
-              w="w-full"
-              h="h-[3.25rem]"
-              text="Delete account"
-              disabled={isDeletingAccount || (deletePasswordStep && !deletePassword.trim())}
-              onPress={() => handleDeleteAccount(deletePasswordStep ? deletePassword : undefined)}
+      <ConfirmOverlay variant="screen">
+        {!deletePasswordStep ? (
+          <>
+            <MyText className="text-xl text-my-red-dark font-bold text-center">Are you sure?</MyText>
+            <MyText className="text-my-black-dark text-center text-sm">
+              This will permanently delete your account and all your data (nvelopes, payments, backups).
+            </MyText>
+            <MyText className="text-my-red-dark font-bold text-center">This cannot be undone.</MyText>
+            <MyText className="text-my-black-light text-xs text-center">
+              To confirm, you may see a Google sign-in window or be asked for your password, depending on how you signed up.
+            </MyText>
+          </>
+        ) : (
+          <>
+            <MyText className="text-xl text-my-red-dark font-bold text-center">Enter your password</MyText>
+            <MyText className="text-my-black-dark text-center text-sm">Confirm your identity to delete your account.</MyText>
+            <Input
+              id="deletePassword"
+              surface="light"
+              label="Password"
+              placeholder="Enter your password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e)}
             />
-            <Btn
-              color="red"
-              w="w-full"
-              h="h-[3.25rem]"
-              text="Cancel"
-              onPress={() => {
-                if (!isDeletingAccount) {
-                  setShowDeleteAccountConfirm(false);
-                  setDeletePasswordStep(false);
-                  setDeletePassword("");
-                }
-              }}
-            />
-          </View>
-        </ConfirmOverlay>
+          </>
+        )}
+        {isDeletingAccount && <MyText className="text-my-black-light text-sm">Deleting…</MyText>}
+        <View className="gap-2 w-full mt-1">
+          <Btn
+            color="gold"
+            w="w-full"
+            h="h-[3.25rem]"
+            text="Delete account"
+            disabled={isDeletingAccount || (deletePasswordStep && !deletePassword.trim())}
+            onPress={() => handleDeleteAccount(deletePasswordStep ? deletePassword : undefined)}
+          />
+          <Btn
+            color="red"
+            w="w-full"
+            h="h-[3.25rem]"
+            text="Cancel"
+            onPress={() => {
+              if (!isDeletingAccount) {
+                setShowDeleteAccountConfirm(false);
+                setDeletePasswordStep(false);
+                setDeletePassword("");
+              }
+            }}
+          />
+        </View>
+      </ConfirmOverlay>
     );
   }
 
   return (
     <>
-    <ScrollView className="w-full px-[5%]" keyboardShouldPersistTaps="handled">
-      <SettingsTabBar tab={tab} setTab={setTab} />
-      {tab === "BUDGET" ? (
-        <BudgetSettingsPanel />
-      ) : (
-        <View className="w-full gap-4 pb-8">
-          {user && (
-            <>
-              <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
-                <View className="bg-my-blue-dark px-4 py-2.5">
-                  <MyText className="text-my-white-light text-base font-bold">Account</MyText>
-                </View>
-                <View className="bg-my-white-dark/40 px-4 py-3 gap-3">
-                  <View>
-                    <MyText className="text-my-black-light text-xs">Signed in as</MyText>
-                    <MyText className="text-my-black-dark font-semibold">{user.email}</MyText>
+      <ScrollView className="w-full px-[5%]" keyboardShouldPersistTaps="handled">
+        <SettingsTabBar tab={tab} setTab={setTab} />
+        {tab === "BUDGET" ? (
+          <BudgetSettingsPanel />
+        ) : (
+          <View className="w-full gap-4 pb-8">
+            {user && (
+              <>
+                <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+                  <View className="bg-my-blue-dark px-4 py-2.5">
+                    <MyText className="text-my-white-light text-base font-bold">Account</MyText>
                   </View>
-
-                  {canAddPassword && !showAddPassword && (
-                    <View className="gap-2">
-                      <MyText className="text-my-black-light text-xs">
-                        You’re using Google sign-in. Optionally add a password to sign in with email on another device.
-                      </MyText>
-                      <Pressable onPress={() => setShowAddPassword(true)}>
-                        <MyText className="text-my-blue-dark text-sm underline">Add a password (optional)</MyText>
-                      </Pressable>
+                  <View className="bg-my-white-dark/40 px-4 py-3 gap-3">
+                    <View>
+                      <MyText className="text-my-black-light text-xs">Signed in as</MyText>
+                      <MyText className="text-my-black-dark font-semibold">{user.email}</MyText>
                     </View>
-                  )}
 
-                  {canAddPassword && showAddPassword && (
-                    <CreateLoginWithEmail
-                      defaultEmail={user.email ?? ""}
-                      onDone={() => {
-                        handleAddPassword();
-                        setShowAddPassword(false);
-                      }}
-                      onCancel={() => setShowAddPassword(false)}
-                    />
-                  )}
+                    {canAddPassword && !showAddPassword && (
+                      <View className="gap-2">
+                        <MyText className="text-my-black-light text-xs">You’re using Google sign-in.</MyText>
+                        <MyText className="text-my-black-light text-xs">
+                          Optionally add a password to sign in with email on another device.
+                        </MyText>
+                        <Pressable onPress={() => setShowAddPassword(true)}>
+                          <MyText className="text-my-blue-dark text-sm underline">Add a password</MyText>
+                        </Pressable>
+                      </View>
+                    )}
 
-                  {hasPassword && (
+                    {canAddPassword && showAddPassword && (
+                      <CreateLoginWithEmail
+                        defaultEmail={user.email ?? ""}
+                        onDone={() => {
+                          handleAddPassword();
+                          setShowAddPassword(false);
+                        }}
+                        onCancel={() => setShowAddPassword(false)}
+                      />
+                    )}
+
+                    {hasPassword && (
+                      <Btn
+                        subtle
+                        color="gold"
+                        text="Reset password"
+                        h="h-[2.5rem]"
+                        onPress={() => resetPasswordForEmail(user.email ?? "")}
+                      />
+                    )}
+
+                    <Btn text="Log Out" color="red" h="h-[2.5rem]" onPress={handleLogOut} />
+                  </View>
+                </View>
+
+                <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+                  <View className="bg-my-green-dark px-4 py-2.5">
+                    <MyText className="text-my-white-light text-base font-bold">Help</MyText>
+                  </View>
+                  <View className="bg-my-white-dark/40 px-4 py-3">
+                    <Btn color="gold" text="How Nvelopes works" h="h-[2.5rem]" onPress={() => setShowOnboardingGuide(true)} />
+                  </View>
+                </View>
+
+                <View className="w-full rounded-md border-2 border-my-red-dark overflow-hidden bg-white">
+                  <View className="bg-my-red-dark px-4 py-2.5">
+                    <MyText className="text-my-white-light text-base font-bold">Danger Zone</MyText>
+                  </View>
+                  <View className="bg-my-white-dark/40 px-4 py-3 gap-2">
                     <Btn
                       subtle
-                      color="gold"
-                      text="Reset password"
+                      text="Delete account"
                       h="h-[2.5rem]"
-                      onPress={() => resetPasswordForEmail(user.email ?? "")}
+                      color="red"
+                      onPress={() => {
+                        setShowDeleteAccountConfirm(true);
+                        setDeletePasswordStep(false);
+                        setDeletePassword("");
+                      }}
                     />
-                  )}
+                    <MyText className="text-my-black-light text-xs text-center">
+                      Permanently deletes your account and all budgets.
+                    </MyText>
+                  </View>
+                </View>
 
-                  <Btn text="Log Out" color="red" h="h-[2.5rem]" onPress={handleLogOut} />
-                </View>
-              </View>
-
-              <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
-                <View className="bg-my-green-dark px-4 py-2.5">
-                  <MyText className="text-my-white-light text-base font-bold">Help</MyText>
-                </View>
-                <View className="bg-my-white-dark/40 px-4 py-3">
-                  <Btn
-                    color="gold"
-                    text="How Nvelopes works"
-                    h="h-[2.5rem]"
-                    onPress={() => setShowOnboardingGuide(true)}
-                  />
-                </View>
-              </View>
-
-              <View className="w-full rounded-md border-2 border-my-red-dark overflow-hidden bg-white">
-                <View className="bg-my-red-dark px-4 py-2.5">
-                  <MyText className="text-my-white-light text-base font-bold">Danger Zone</MyText>
-                </View>
-                <View className="bg-my-white-dark/40 px-4 py-3 gap-2">
-                  <Btn
-                    subtle
-                    text="Delete account"
-                    h="h-[2.5rem]"
-                    color="red"
-                    onPress={() => {
-                      setShowDeleteAccountConfirm(true);
-                      setDeletePasswordStep(false);
-                      setDeletePassword("");
-                    }}
-                  />
-                  <MyText className="text-my-black-light text-xs text-center">
-                    Permanently deletes your account and all budgets.
-                  </MyText>
-                </View>
-              </View>
-
-              <Pressable
-                className="items-center py-2"
-                onPress={() => Linking.openURL("https://www.nvelopes.app/privacy")}
-              >
-                <MyText className="text-my-blue-dark underline text-sm">Privacy Policy</MyText>
-              </Pressable>
-            </>
-          )}
-        </View>
-      )}
-    </ScrollView>
-    <OnboardingModal visible={showOnboardingGuide} onDismiss={() => setShowOnboardingGuide(false)} />
+                <Pressable className="items-center py-2" onPress={() => Linking.openURL("https://www.nvelopes.app/privacy")}>
+                  <MyText className="text-my-blue-dark underline text-sm">Privacy Policy</MyText>
+                </Pressable>
+              </>
+            )}
+          </View>
+        )}
+      </ScrollView>
+      <OnboardingModal visible={showOnboardingGuide} onDismiss={() => setShowOnboardingGuide(false)} />
     </>
   );
 }
