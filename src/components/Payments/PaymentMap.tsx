@@ -8,6 +8,7 @@ import { deriveIsPaid, getEffectivePaymentAmount, removeVirtualIdPortion } from 
 import { MyText } from "../MyText";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import ActionButtonBar from "../Buttons/ActionButtonBar";
+import Btn from "../Buttons/Btn";
 import {
   getNextOccurrenceForPaidUI,
   resolvePaymentForPaidToggle,
@@ -184,8 +185,9 @@ export default function PaymentMap({
           : `Next due ${format(allBillsPaidState.occurrence.dueDate.toDate(), "MMM d")}`
         : null;
 
-    const showPayAhead =
+    const showMarkPaidDatesBtn =
       listView === "ALL" && storedPayment && paidToggleContext && supportsPayAhead(storedPayment);
+    const showToolbarPayToggle = listView === "CURRENT" || (listView === "ALL" && isOneTime);
 
     return (
       <View key={p.id} className="w-full">
@@ -242,15 +244,27 @@ export default function PaymentMap({
           <Entypo name={isExpanded ? "chevron-up" : "chevron-down"} size={18} color="#3d3d3d" />
         </Pressable>
         {isExpanded && (
-          <ActionButtonBar
-            variant="toolbar"
-            isPaid={isPaid}
-            onTogglePaid={() => handleUpdatePaid(paymentForToggle)}
-            onPayAhead={showPayAhead ? () => setPayAheadPayment(storedPayment!) : undefined}
-            onEdit={() => handleEditBill(p)}
-            onDelete={() => handleDeleteBill(p)}
-            onExtra={storedDebt && (storedDebt.total ?? 0) > 0 ? () => handleExtraPayment(storedDebt) : undefined}
-          />
+          <View className="w-full border-b-2 border-my-black-dark/15">
+            <ActionButtonBar
+              variant="toolbar"
+              isPaid={showToolbarPayToggle ? isPaid : undefined}
+              onTogglePaid={showToolbarPayToggle ? () => handleUpdatePaid(paymentForToggle) : undefined}
+              onEdit={() => handleEditBill(p)}
+              onDelete={() => handleDeleteBill(p)}
+              onExtra={storedDebt && (storedDebt.total ?? 0) > 0 ? () => handleExtraPayment(storedDebt) : undefined}
+            />
+            {showMarkPaidDatesBtn && (
+              <View className="px-3 pb-3 pt-1 w-full">
+                <Btn
+                  color="green"
+                  text="Mark paid dates"
+                  w="w-full"
+                  h="h-[2.5rem]"
+                  onPress={() => setPayAheadPayment(storedPayment!)}
+                />
+              </View>
+            )}
+          </View>
         )}
       </View>
     );
