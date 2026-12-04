@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { MyText } from "../MyText";
 import Btn from "../Buttons/Btn";
-import ActionButtonBar from "../Buttons/ActionButtonBar";
 
 const CARDS = [
   {
@@ -54,8 +53,7 @@ export default function OnboardingModal({ visible, onDismiss }: OnboardingModalP
   }
 
   function handleBack() {
-    if (isFirst) closeAndReset();
-    else setStep((s) => s - 1);
+    setStep((s) => s - 1);
   }
 
   return (
@@ -95,7 +93,9 @@ export default function OnboardingModal({ visible, onDismiss }: OnboardingModalP
               text={isLast ? "Get started" : "Next"}
               onPress={handleNext}
             />
-            {!isFirst && <ActionButtonBar onBack={handleBack} />}
+            {!isFirst && (
+              <Btn color="red" w="w-full" h="h-[3rem]" text="Back" onPress={handleBack} />
+            )}
           </View>
         </View>
         </View>
