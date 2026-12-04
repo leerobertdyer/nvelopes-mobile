@@ -48,6 +48,9 @@ import SpendCashForm from "./Forms/SpendCashForm";
 import Spacer from "./Spacer";
 import Transactions from "./Transactions/Transactions";
 import { useTransactions } from "../context/TransactionContext/useTransactions";
+import OnboardingModal from "./Onboarding/OnboardingModal";
+import { editIsNewUser } from "../firebase/editData";
+import { markOnboardingSeen } from "../util/onboardingStorage";
 
 export default function MainView() {
   const { user } = useAuth();
@@ -64,6 +67,8 @@ export default function MainView() {
     setSnowballTargetPaymentId,
     payments,
     setPayments,
+    isNewUser,
+    setIsNewUser,
   } = useDatabase();
   const { transactions, isLoadingTransactions } = useTransactions();
 
@@ -90,7 +95,25 @@ export default function MainView() {
     remainder: number;
   } | null>(null);
   const [content, setContent] = useState<ViewContent>("NVELOPES");
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const hasPrunedOneTimeRef = useRef<string | null>(null);
+  const onboardingAutoShownRef = useRef(false);
+
+  useEffect(() => {
+    if (!isNewUser || onboardingAutoShownRef.current) return;
+    onboardingAutoShownRef.current = true;
+    setShowOnboarding(true);
+  }, [isNewUser]);
+
+  async function handleOnboardingDismiss() {
+    setShowOnboarding(false);
+    if (!user) return;
+    await markOnboardingSeen(user.uid);
+    if (isNewUser && activeBudgetId) {
+      await editIsNewUser(false, activeBudgetId);
+      setIsNewUser(false);
+    }
+  }
 
   useEffect(() => {
     hasPrunedOneTimeRef.current = null;
@@ -614,6 +637,7 @@ export default function MainView() {
         onClose={() => setExtraPaymentTarget(null)}
         onPaymentUpdated={handleExtraPaymentUpdated}
       />
+      <OnboardingModal visible={showOnboarding} onDismiss={handleOnboardingDismiss} />
       {pendingPayoff && (
         <CongratsPaidOffModal
           // Remount on each payoff (including cascades) so the roll/target/surplus

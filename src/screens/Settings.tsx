@@ -15,6 +15,7 @@ import SettingsTabBar, { SettingsTab } from "../components/SettingsTabBar";
 import BudgetSettingsPanel from "./budgets/BudgetSettings";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import ConfirmOverlay from "../components/ConfirmOverlay";
+import OnboardingModal from "../components/Onboarding/OnboardingModal";
 
 type SettingsRouteProp = RouteProp<RootStackParamList, "Settings">;
 
@@ -44,6 +45,7 @@ export function SettingsContent({
   const [deletePasswordStep, setDeletePasswordStep] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [showAddPassword, setShowAddPassword] = useState(false);
+  const [showOnboardingGuide, setShowOnboardingGuide] = useState(false);
 
   const currentProviderTypes = ["google.com"];
   const canAddPassword = currentProviderTypes.includes(providerType) && !hasPassword;
@@ -172,6 +174,7 @@ export function SettingsContent({
   }
 
   return (
+    <>
     <ScrollView className="w-full px-[5%]" keyboardShouldPersistTaps="handled">
       <SettingsTabBar tab={tab} setTab={setTab} />
       {tab === "BUDGET" ? (
@@ -226,6 +229,20 @@ export function SettingsContent({
                 </View>
               </View>
 
+              <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+                <View className="bg-my-green-dark px-4 py-2.5">
+                  <MyText className="text-my-white-light text-base font-bold">Help</MyText>
+                </View>
+                <View className="bg-my-white-dark/40 px-4 py-3">
+                  <Btn
+                    color="gold"
+                    text="How Nvelopes works"
+                    h="h-[2.5rem]"
+                    onPress={() => setShowOnboardingGuide(true)}
+                  />
+                </View>
+              </View>
+
               <View className="w-full rounded-md border-2 border-my-red-dark overflow-hidden bg-white">
                 <View className="bg-my-red-dark px-4 py-2.5">
                   <MyText className="text-my-white-light text-base font-bold">Danger Zone</MyText>
@@ -259,6 +276,8 @@ export function SettingsContent({
         </View>
       )}
     </ScrollView>
+    <OnboardingModal visible={showOnboardingGuide} onDismiss={() => setShowOnboardingGuide(false)} />
+    </>
   );
 }
 

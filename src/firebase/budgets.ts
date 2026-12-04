@@ -233,7 +233,7 @@ export async function completeDemoWithDefaults(user: User): Promise<boolean> {
     const budgetId = await createFirstBudget(user);
     if (!budgetId) return false;
     const dataRef = budgetDataRef(budgetId);
-    await dataRef.update({ isNewUser: false, payDate: defaultPayDate });
+    await dataRef.update({ payDate: defaultPayDate });
     return true;
   } catch (error) {
     console.error("completeDemoWithDefaults failed:", error);
