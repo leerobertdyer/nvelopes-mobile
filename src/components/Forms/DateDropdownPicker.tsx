@@ -17,7 +17,7 @@ export default function DateDropdownPicker({
   value,
   onChange,
   label,
-  yearWindow = { past: 15, future: 1 },
+  yearWindow = { past: 1, future: 1 },
   className = "",
 }: DateDropdownPickerProps) {
   const month = value.getMonth();
@@ -73,7 +73,7 @@ export default function DateDropdownPicker({
             ))}
           </Picker>
         </View>
-        <View className="flex-1">
+        <View className="flex-[2]">
           <Picker
             style={pickerStyle}
             selectedValue={safeDay}
@@ -84,7 +84,7 @@ export default function DateDropdownPicker({
             ))}
           </Picker>
         </View>
-        <View className="flex-[1.2]">
+        <View className="flex-[2]">
           <Picker
             style={pickerStyle}
             selectedValue={years.includes(year) ? year : years[years.length - 1]}

@@ -106,6 +106,7 @@ export default function BudgetSettingsFields({
                 text="Save"
                 color="green"
                 h="h-[2.5rem]"
+                w="w-fit"
                 onPress={handleSaveBudgetName}
                 disabled={isSavingBudgetName || !budgetNameInput.trim() || budgetNameInput.trim() === budgetMeta.name}
               />

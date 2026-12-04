@@ -33,9 +33,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
   const { activeBudgetId } = useBudget();
   const { payPeriodInterval, payments, setPayments } = useDatabase();
 
-  const [dueDateValue, setDueDateValue] = useState<Date>(
-    paymentToEdit?.dueDate.toDate() ?? new Date(),
-  );
+  const [dueDateValue, setDueDateValue] = useState<Date>(paymentToEdit?.dueDate.toDate() ?? new Date());
   const [newPayment, setNewPayment] = useState<Payment>(paymentToEdit ?? generateFreshPayment());
   const [interestRateInput, setInterestRateInput] = useState<string>(
     paymentToEdit?.interestRate != null ? String(paymentToEdit.interestRate) : "",
@@ -173,7 +171,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
   }
 
   // Check if form is complete enough to save
-  const canSave = selectedPaymentType && newPayment.name && newPayment.amount > 0 && newPayment.interval && newPaymentDate;
+  const canSave = selectedPaymentType && newPayment.name && newPayment.amount > 0 && newPayment.interval && newPayment.dueDate;
 
   return (
     <ScrollView
@@ -262,7 +260,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
               <View className="items-center w-full">
                 <MyText className="text-my-white-base">"Due Date"</MyText>
                 <View className="rounded-md border-2 border-my-white-dark bg-my-white-light p-2 w-[90%]">
-                  <DateDropdownPicker value={dueDateValue} onChange={handleDueDateChange} />
+                  <DateDropdownPicker value={dueDateValue} onChange={handleDueDateChange} yearWindow={{ past: 1, future: 2 }} />
                 </View>
               </View>
             )}

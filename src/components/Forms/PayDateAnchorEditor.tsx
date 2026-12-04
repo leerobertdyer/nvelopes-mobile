@@ -22,12 +22,7 @@ function asPayPeriodInterval(interval: Interval | null): PayPeriodInterval | nul
   return null;
 }
 
-export default function PayDateAnchorEditor({
-  interval,
-  payDate,
-  onChange,
-  theme = "light",
-}: PayDateAnchorEditorProps) {
+export default function PayDateAnchorEditor({ interval, payDate, onChange, theme = "light" }: PayDateAnchorEditorProps) {
   const payPeriod = asPayPeriodInterval(interval);
   const [lastPayday, setLastPayday] = useState<Date>(() => startOfDay(payDate ?? new Date()));
   const [monthStartDay, setMonthStartDay] = useState(() => inferDayOfMonthFromAnchor(payDate ?? monthlyAnchorFromDayOfMonth(1)));
