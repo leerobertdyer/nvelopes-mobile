@@ -12,7 +12,6 @@ import Btn from "./Buttons/Btn";
 import type { PayPeriodInterval } from "../constants";
 import { MONTHLY } from "../constants";
 import Toast from "react-native-toast-message";
-import { navigationRef } from "../../App";
 import { monthlyAnchorFromDayOfMonth } from "../util/payDateAnchor";
 const { Timestamp } = firebase;
 
@@ -44,7 +43,6 @@ export default function FirstTimeSetup() {
     setDocumentExists(true);
     await refetchBudgets();
     setIsSubmitting(false);
-    navigationRef.navigate("Home" as never);
   }
 
   async function handleSubmit() {
@@ -75,7 +73,6 @@ export default function FirstTimeSetup() {
     setDocumentExists(true);
     await refetchBudgets();
     setIsSubmitting(false);
-    navigationRef.navigate("Home" as never);
   }
 
   return (

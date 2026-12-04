@@ -102,10 +102,10 @@ export default function MainView() {
   }, [user?.uid]);
 
   useEffect(() => {
-    if (!isNewUser || onboardingAutoShownRef.current) return;
+    if (!isNewUser || !activeBudgetId || onboardingAutoShownRef.current) return;
     onboardingAutoShownRef.current = true;
     setShowOnboarding(true);
-  }, [isNewUser]);
+  }, [isNewUser, activeBudgetId]);
 
   async function handleOnboardingDismiss() {
     setShowOnboarding(false);

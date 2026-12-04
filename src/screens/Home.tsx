@@ -17,8 +17,7 @@ import FirstTimeSetup from "../components/FirstTimeSetup";
 export default function Home() {
   const { user, isLoadingUser } = useAuth();
   const { isLoadingBudgets, activeBudgetId, hasBudgets } = useBudget();
-  const { isLoadingDb, dbError, documentExists, payDate, retryDb } =
-    useDatabase();
+  const { isLoadingDb, dbError, documentExists, retryDb } = useDatabase();
   const [isLoading, setIsLoading] = useState(true);
 
   // Reset loading when the signed-in account changes to avoid a cross-account data flash.
@@ -92,8 +91,7 @@ export default function Home() {
     );
   }
 
-  // Still resolving doc for this budget (e.g. budgets just loaded, snapshot pending).
-  if (user && documentExists === null && hasBudgets) {
+  if (user && hasBudgets && activeBudgetId && isLoadingDb) {
     return <Loading text="Welcome to Nvelopes..." />;
   }
 
@@ -110,12 +108,6 @@ export default function Home() {
       </View>
     );
   }
-
-  // Only show MainView once we've received the budget doc snapshot (payDate is set or explicitly null).
-  if (documentExists === true && payDate === undefined) {
-    return <Loading text="Welcome to Nvelopes..." />;
-  }
-
 
   return (
     <View className="flex-1 w-full">

@@ -51,9 +51,9 @@ export default function DatabaseProvider({
   const [dbError, setDbError] = useState<string | null>(null);
   const [documentExists, setDocumentExists] = useState<boolean | null>(null);
 
+  /** Clears budget fields; leave documentExists/payDate to the snapshot (or explicit reset on logout). */
   function clearBudgetDataState() {
     setSnowballTargetPaymentId(null);
-    setPayDate(undefined);
     setPayPeriodInterval("MONTHLY");
     setEnvelopes([]);
     setPaymentsState([]);
@@ -61,6 +61,11 @@ export default function DatabaseProvider({
     setTotalSpendingBudget(0);
     setBackups(null);
     setDbError(null);
+  }
+
+  function resetBudgetDocResolution() {
+    clearBudgetDataState();
+    setPayDate(undefined);
     setDocumentExists(null);
   }
 
@@ -89,21 +94,18 @@ export default function DatabaseProvider({
     };
   }
   useEffect(() => {
-    clearBudgetDataState();
-
     if (!user) {
+      resetBudgetDocResolution();
       setIsLoadingDb(false);
       return;
     }
-    if (!hasBudgets) {
-      setIsLoadingDb(false);
-      return;
-    }
-    if (!activeBudgetId) {
+    if (!hasBudgets || !activeBudgetId) {
+      resetBudgetDocResolution();
       setIsLoadingDb(false);
       return;
     }
 
+    clearBudgetDataState();
     setIsLoadingDb(true);
     const dataRef = firestore().doc(
       `budgets/${activeBudgetId}/data/${BUDGET_DATA_DOC_ID}`,
@@ -148,7 +150,7 @@ export default function DatabaseProvider({
           handleRemovedFromBudget();
         } else if (isPermissionDenied) {
           setDbError(null);
-          clearBudgetDataState();
+          resetBudgetDocResolution();
         } else {
           console.error("❌ Firebase listener error:", error);
           setDbError(`Database error: ${error.message}. Please try again.`);
