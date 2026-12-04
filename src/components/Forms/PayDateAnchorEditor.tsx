@@ -40,11 +40,6 @@ export default function PayDateAnchorEditor({ interval, payDate, onChange, theme
     return <MyText className={`text-sm ${muted}`}>Choose a pay period first.</MyText>;
   }
 
-  const weeklyCopy =
-    "Pick any recent payday. We’ll line up your weeks from that date—last paycheck vs next doesn’t change the pattern.";
-  const monthlyCopy =
-    "Which day should each new budget month start? The 1st is common; if you budget around a mid-month payday, pick that day instead.";
-
   return (
     <View className="w-full gap-3">
       {(payPeriod === WEEKLY || payPeriod === BIWEEKLY) && (
@@ -62,7 +57,7 @@ export default function PayDateAnchorEditor({ interval, payDate, onChange, theme
 
       {payPeriod === MONTHLY && (
         <View className="gap-2">
-          <MyText className={`text-xs ${muted}`}>{monthlyCopy}</MyText>
+          <MyText className={`text-xs ${muted}`}>Which day should each new budget month start?</MyText>
           <Picker
             style={{ width: "100%", backgroundColor: "#fff2d9", borderRadius: 8 }}
             selectedValue={monthStartDay}

@@ -32,7 +32,7 @@ export default function PayPeriodSetupSection({
 }: PayPeriodSetupSectionProps) {
   const payPeriod = isPayPeriodInterval(interval) ? interval : null;
   const labelMuted = theme === "dark" ? "text-my-white-dark" : "text-my-black-light";
-  const scheduleLabel = payPeriod === MONTHLY ? "Budget month starts" : "Last payday";
+  const scheduleLabel = payPeriod === MONTHLY ? "Day budget starts" : "Last payday";
 
   function handleIntervalChange(next: PayPeriodInterval) {
     onIntervalChange(next);
