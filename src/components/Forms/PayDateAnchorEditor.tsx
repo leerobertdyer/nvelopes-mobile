@@ -49,7 +49,6 @@ export default function PayDateAnchorEditor({ interval, payDate, onChange, theme
     <View className="w-full gap-3">
       {(payPeriod === WEEKLY || payPeriod === BIWEEKLY) && (
         <View className="gap-2">
-          <MyText className={`text-xs ${muted}`}>{weeklyCopy}</MyText>
           <DateDropdownPicker
             value={lastPayday}
             onChange={(d) => {

@@ -89,8 +89,9 @@ export default function FirstTimeSetup() {
           <View className="bg-my-green-dark px-4 py-4">
             <MyText className="text-center text-lg font-bold text-my-white-light">Set up your budget</MyText>
             <MyText className="text-center text-sm text-my-white-light/90 mt-1">
-              Same options you’ll see later in Settings → Budget. Or load a sample budget to explore.
+              Or use sample budget and change these later in
             </MyText>
+            <MyText className="text-center text-sm text-my-white-light/90 mt-1">Settings → Budget</MyText>
           </View>
           <View className="p-4 bg-my-white-light">
             <PayPeriodSetupSection
@@ -106,22 +107,15 @@ export default function FirstTimeSetup() {
       <View className="w-full items-center px-6 pb-6 pt-3 border-t-2 border-my-black-dark/15 bg-my-white-light">
         <View className="flex-row gap-3 w-full max-w-md">
           <View className="flex-1">
+            <Btn color="red" w="w-full" h="h-[3.25rem]" text="Sample budget" onPress={handleSkip} disabled={isSubmitting} />
+          </View>
+          <View className="flex-1">
             <Btn
               color="green"
               w="w-full"
               h="h-[3.25rem]"
               text={isSubmitting ? "Setting up…" : "Continue"}
               onPress={handleSubmit}
-              disabled={isSubmitting}
-            />
-          </View>
-          <View className="flex-1">
-            <Btn
-              color="red"
-              w="w-full"
-              h="h-[3.25rem]"
-              text="Sample budget"
-              onPress={handleSkip}
               disabled={isSubmitting}
             />
           </View>
