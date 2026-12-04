@@ -1,5 +1,14 @@
 import type { Payment, Interval, IntervalDates } from "../types";
-import { BIWEEKLY, MONTHLY, SNOWBALL_PAYMENT_ID, SNOWBALL_PAYMENT_NAME, SPLIT, WEEKLY, YEARLY } from "../constants";
+import {
+  BIWEEKLY,
+  MONTHLY,
+  ONE_TIME,
+  SNOWBALL_PAYMENT_ID,
+  SNOWBALL_PAYMENT_NAME,
+  SPLIT,
+  WEEKLY,
+  YEARLY,
+} from "../constants";
 import {
   addDays,
   addMonths,
@@ -279,6 +288,7 @@ export function paymentsTotal(payments: Payment[], payPeriodInterval: Interval, 
   const virtualPayments = getVirtualPaymentsForCurrentPeriod(payments, payPeriodInterval, payDate);
   const totalMonthlyPayments = virtualPayments.reduce((acc, p: Payment) => acc + getEffectivePaymentAmount(p), 0);
   const currentBills = virtualPayments.reduce((acc, p: Payment) => {
+    if (p.type === "ONE_TIME") return acc + p.amount;
     return p.type === "BILL" && isDateInCurrentPayPeriod(payPeriodInterval, payDate.toDate(), getPaymentCurrentDueDate(p))
       ? acc + p.amount
       : acc;
@@ -292,7 +302,7 @@ export function paymentsTotal(payments: Payment[], payPeriodInterval: Interval, 
     return p.type === "DEBT" ? acc + getEffectivePaymentAmount(p) : acc;
   }, 0);
   const totalBills = virtualPayments.reduce((acc, p: Payment) => {
-    return p.type === "BILL" ? acc + p.amount : acc;
+    return p.type === "BILL" || p.type === "ONE_TIME" ? acc + p.amount : acc;
   }, 0);
   return {
     currentBills,
@@ -686,6 +696,14 @@ export function getPaymentOccurrencesInRange(
   rangeStart: Date,
   rangeEnd: Date,
 ): Payment[] {
+  if (payment.interval === ONE_TIME || payment.type === "ONE_TIME") {
+    const dueDate = startOfDay(payment.dueDate.toDate());
+    if (isWithinInterval(dueDate, { start: rangeStart, end: rangeEnd })) {
+      return [{ ...payment }];
+    }
+    return [];
+  }
+
   // For monthly/yearly: only include if the (adjusted) due date falls within this pay period
   if (payment.interval === MONTHLY || payment.interval === YEARLY) {
     const adjusted = adjustPaymentToCurrentPeriod(payment, payPeriodInterval, payDate);
@@ -803,6 +821,23 @@ function getSplitPaymentOccurrencesInRange(
  * Aligns with getCurrentIntervalDateRange so we don't show dates outside the interval.
  * Automatically adds Snowball if > 0
  */
+/** Drop paid one-time bills from a previous pay period (history lives in transactions). */
+export function pruneCompletedOneTimePayments(
+  payments: Payment[],
+  payPeriodInterval: Interval,
+  payDate: Timestamp,
+): Payment[] {
+  const { start: periodStart } = getCurrentIntervalDateRange(payPeriodInterval, payDate);
+  const periodStartDay = startOfDay(periodStart);
+
+  return payments.filter((p) => {
+    if (p.interval !== ONE_TIME && p.type !== "ONE_TIME") return true;
+    const due = startOfDay(p.dueDate.toDate());
+    if (!isBefore(due, periodStartDay)) return true;
+    return !deriveIsPaid(p);
+  });
+}
+
 export function getVirtualPaymentsForCurrentPeriod(
   payments: Payment[],
   payPeriodInterval: Interval,

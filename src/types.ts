@@ -51,7 +51,7 @@ export interface Invite {
   consumedAt: Timestamp | null;
 }
 
-export type PaymentTypeOption = "DEBT" | "BILL" | undefined;
+export type PaymentTypeOption = "DEBT" | "BILL" | "ONE_TIME" | undefined;
 
 export interface Payment {
   id: string;
@@ -79,7 +79,7 @@ export interface OneTimeAmount {
 
 // PreviousIntervalDetails removed - see FUTURE FEATURE comment in editData.ts
 
-export type Interval = "WEEKLY" | "BIWEEKLY" | "MONTHLY" | "YEARLY" | "SPLIT" | undefined;
+export type Interval = "WEEKLY" | "BIWEEKLY" | "MONTHLY" | "YEARLY" | "SPLIT" | "ONE_TIME" | undefined;
 
 export type IntervalDates = {
   start: Date;

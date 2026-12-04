@@ -3,7 +3,7 @@ import Btn from "../Buttons/Btn";
 import { MyText } from "../MyText";
 
 interface IPaymentTypeSelector {
-  onSelect: (type: "BILL" | "DEBT") => void;
+  onSelect: (type: "BILL" | "DEBT" | "ONE_TIME") => void;
   onSkip?: () => void;
   onBack?: () => void;
   skipText?: string;
@@ -30,6 +30,10 @@ export default function PaymentTypeSelector({
 
       <Btn color="blue" shadow onPress={() => onSelect("DEBT")} text='DEBT'>
         <MyText className="text-xs text-gray-700">Loans, Credit Cards, etc.</MyText>
+      </Btn>
+
+      <Btn color="green" shadow onPress={() => onSelect("ONE_TIME")} text="ONE TIME">
+        <MyText className="text-xs text-gray-700">Car repair, gift, single bill...</MyText>
       </Btn>
 
       {onSkip && <Btn color="green" shadow onPress={onSkip} text={skipText}></Btn>}

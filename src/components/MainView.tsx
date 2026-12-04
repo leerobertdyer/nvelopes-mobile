@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ViewContent, type Payment } from "../types";
 import {
   addTransaction,
@@ -15,6 +15,7 @@ import {
   createTransactionId,
   getRemainingDebtsForSnowball,
   getVirtualPaymentsForCurrentPeriod,
+  pruneCompletedOneTimePayments,
   removeVirtualIdPortion,
   rollSnowballOnPayoff,
   type SurplusDisposition,
@@ -85,6 +86,23 @@ export default function MainView() {
     remainder: number;
   } | null>(null);
   const [content, setContent] = useState<ViewContent>("NVELOPES");
+  const hasPrunedOneTimeRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    hasPrunedOneTimeRef.current = null;
+  }, [activeBudgetId]);
+
+  useEffect(() => {
+    if (!activeBudgetId || !payDate || !payPeriodInterval || !payments.length) return;
+    if (hasPrunedOneTimeRef.current === activeBudgetId) return;
+
+    const pruned = pruneCompletedOneTimePayments(payments, payPeriodInterval, payDate);
+    hasPrunedOneTimeRef.current = activeBudgetId;
+    if (pruned.length === payments.length) return;
+
+    setPayments(pruned);
+    void editPayments(pruned, activeBudgetId);
+  }, [activeBudgetId, payDate, payPeriodInterval, payments, setPayments]);
 
   // Only ever show current pay period's payments (derived, never full list)
   const paymentsThisPeriod = useMemo(() => {

@@ -55,13 +55,16 @@ export default function PaymentMap({
   }
 
   function RenderPayment({ p, hidePayments }: { p: Payment; hidePayments?: boolean }) {
+    const isOneTime = p.type === "ONE_TIME" || p.interval === "ONE_TIME";
     const isSplitPayment = p.id.includes("-SPLIT-") || (p.type === "BILL" && p.recurring === true);
-    const typeColor =
-      p.type === "BILL"
+    const typeColor = isOneTime
+      ? "bg-my-black-light text-my-white-light"
+      : p.type === "BILL"
         ? "bg-my-red-dark text-my-white-light"
         : p.type === "DEBT"
           ? "bg-my-blue-dark text-my-white-light"
           : "bg-my-green-dark text-my-white-light";
+    const typeBadge = isOneTime ? "1X" : isSplitPayment ? "SPLIT" : p.type?.toUpperCase();
     const isExpanded = expandedPaymentId === p.id;
     const paymentForToggle = resolvePaymentForPaidToggle(p, paymentsThisPeriod);
     const isPaid = deriveIsPaid(paymentForToggle);
@@ -80,11 +83,7 @@ export default function PaymentMap({
             <View className="flex-1 items-center justify-center">
               <MyText className="text-sm font-bold text-my-black-dark">{format(p.dueDate.toDate(), "do")}</MyText>
             </View>
-            <MyText
-              className={`text-[9px] w-full text-center py-[1px] ${isSplitPayment ? "bg-my-green-dark text-my-white-light" : typeColor}`}
-            >
-              {isSplitPayment ? "SPLIT" : p.type?.toUpperCase()}
-            </MyText>
+            <MyText className={`text-[9px] w-full text-center py-[1px] ${typeColor}`}>{typeBadge}</MyText>
           </View>
 
           <View className="flex-1 min-w-0 px-3">

@@ -9,6 +9,7 @@ export const SPLIT = "SPLIT"; // Monthly amount split across pay periods (e.g., 
 export const FIXED = "FIXED";
 export const BILL = "BILL";
 export const DEBT = "DEBT";
+export const ONE_TIME = "ONE_TIME";
 
 /** Pay period options for budget settings & first-time setup (not bill/debt frequency). */
 export const PAY_PERIOD_INTERVALS = [WEEKLY, BIWEEKLY, MONTHLY] as const;

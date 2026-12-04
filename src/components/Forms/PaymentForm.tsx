@@ -1,5 +1,5 @@
 import DateDropdownPicker from "./DateDropdownPicker";
-import { BIWEEKLY, MONTHLY, SPLIT, WEEKLY, YEARLY } from "../../constants";
+import { BIWEEKLY, MONTHLY, ONE_TIME, SPLIT, WEEKLY, YEARLY } from "../../constants";
 import type { Interval, Payment, PaymentTypeOption } from "../../types";
 import { useMemo, useState } from "react";
 import { editPayments } from "../../firebase/editData";
@@ -34,6 +34,7 @@ interface IPaymentForm {
 
 function getPaymentTypeFromPayment(p: Payment): PaymentTypeOption {
   if (p.type === "DEBT") return "DEBT";
+  if (p.type === "ONE_TIME" || p.interval === ONE_TIME) return "ONE_TIME";
   return "BILL";
 }
 
@@ -52,6 +53,7 @@ function buildWizardSteps(
   } else if (selectedPaymentType === "BILL" && !splitBillAcrossPayPeriods) {
     steps.push("interval");
   }
+  // ONE_TIME: name → amount → dueDate → review only
   steps.push("review");
   return steps;
 }
@@ -68,6 +70,8 @@ function intervalLabel(interval: Interval | undefined): string {
       return "Yearly";
     case SPLIT:
       return "Split across pay periods";
+    case ONE_TIME:
+      return "One time";
     default:
       return "—";
   }
@@ -118,7 +122,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
   const stepNumber = stepIndex >= 0 ? stepIndex + 1 : 1;
   const stepTotal = wizardSteps.length;
 
-  function handleSelectPaymentType(type: PaymentTypeOption) {
+  function handleSelectPaymentType(type: "BILL" | "DEBT" | "ONE_TIME") {
     setSelectedPaymentType(type);
     setSplitBillAcrossPayPeriods(false);
 
@@ -140,6 +144,17 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
           type: "DEBT",
           interval: undefined,
           recurring: undefined,
+        });
+        break;
+      case "ONE_TIME":
+        setInterestRateInput("");
+        setNewPayment({
+          ...newPayment,
+          type: "ONE_TIME",
+          interval: ONE_TIME,
+          recurring: undefined,
+          total: undefined,
+          interestRate: undefined,
         });
         break;
     }
@@ -256,6 +271,8 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
         return splitBillAcrossPayPeriods ? "Bill (split)" : "Bill";
       case "DEBT":
         return "Debt";
+      case "ONE_TIME":
+        return "One-time bill";
       default:
         return "";
     }
@@ -488,14 +505,16 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
                   />
                 </>
               )}
-              <ReviewRow
-                label="Frequency"
-                value={intervalLabel(newPayment.interval)}
-                onPress={() => {
-                  if (splitBillAcrossPayPeriods) jumpToStep("amount");
-                  else if (selectedPaymentType === "DEBT" || selectedPaymentType === "BILL") jumpToStep("interval");
-                }}
-              />
+              {selectedPaymentType !== "ONE_TIME" && (
+                <ReviewRow
+                  label="Frequency"
+                  value={intervalLabel(newPayment.interval)}
+                  onPress={() => {
+                    if (splitBillAcrossPayPeriods) jumpToStep("amount");
+                    else if (selectedPaymentType === "DEBT" || selectedPaymentType === "BILL") jumpToStep("interval");
+                  }}
+                />
+              )}
             </View>
 
             <View className="gap-3 items-center w-full">
