@@ -9,6 +9,14 @@ interface IPaymentTypeSelector {
   skipText?: string;
 }
 
+function OptionSubtitle({ children, onLightBg }: { children: string; onLightBg?: boolean }) {
+  return (
+    <MyText className={`text-xs text-center ${onLightBg ? "text-my-black-dark/85" : "text-my-white-light/90"}`}>
+      {children}
+    </MyText>
+  );
+}
+
 export default function PaymentTypeSelector({
   onSelect,
   onSkip,
@@ -25,15 +33,15 @@ export default function PaymentTypeSelector({
     shrink-0`}
     >
       <Btn color="gold" shadow onPress={() => onSelect("BILL")} text="BILL">
-        <MyText className="text-xs text-gray-700">Utilities, Subscriptions, Rent...</MyText>
+        <OptionSubtitle onLightBg>Utilities, Subscriptions, Rent...</OptionSubtitle>
       </Btn>
 
-      <Btn color="blue" shadow onPress={() => onSelect("DEBT")} text='DEBT'>
-        <MyText className="text-xs text-gray-700">Loans, Credit Cards, etc.</MyText>
+      <Btn color="blue" shadow onPress={() => onSelect("DEBT")} text="DEBT">
+        <OptionSubtitle>Loans, Credit Cards, etc.</OptionSubtitle>
       </Btn>
 
       <Btn color="green" shadow onPress={() => onSelect("ONE_TIME")} text="ONE TIME">
-        <MyText className="text-xs text-gray-700">Car repair, gift, single bill...</MyText>
+        <OptionSubtitle>Car repair, gift, single bill...</OptionSubtitle>
       </Btn>
 
       {onSkip && <Btn color="green" shadow onPress={onSkip} text={skipText}></Btn>}
