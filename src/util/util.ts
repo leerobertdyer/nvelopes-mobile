@@ -633,7 +633,6 @@ export const generateFreshPayment = () => {
     name: "",
     type: undefined,
     amount: 0,
-    paid: false,
     interval: undefined,
     dueDate: Timestamp.fromDate(new Date()),
   } as Payment;

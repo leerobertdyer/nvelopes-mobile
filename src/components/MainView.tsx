@@ -6,7 +6,6 @@ import {
   editPayments,
   editSnowballTargetPaymentId,
   editTotalSpendingBudget,
-  resetAllNvelopes,
   updateBudgetStateAndDBB,
 } from "../firebase/editData";
 import firestore from "@react-native-firebase/firestore";
@@ -60,8 +59,6 @@ export default function MainView() {
   const {
     totalSpendingBudget,
     setTotalSpendingBudget,
-    envelopes,
-    setEnvelopes,
     payDate,
     payPeriodInterval,
     snowballTargetPaymentId,
@@ -86,7 +83,6 @@ export default function MainView() {
   const [cashAmount, setCashAmount] = useState(0);
   const [loadingText, setLoadingText] = useState("");
   const [showLoading, setShowLoading] = useState(false);
-  const [showClearEnvelopes, setShowClearNvelopes] = useState(false);
   const [dismissedDuePayments, setDismissedDuePayments] = useState<Set<string>>(new Set());
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("ACCOUNT");
   const [pendingPayoff, setPendingPayoff] = useState<{
@@ -410,28 +406,6 @@ export default function MainView() {
     setLoadingText("");
   }
 
-  async function handleResetEnvelopesAndPaid() {
-    if (!activeBudgetId || !user) return;
-    const paymentsMarkedPaid = payments.map((p) => {
-      return { ...p, paidDates: [], paidAmounts: {} };
-    });
-    setPayments(paymentsMarkedPaid);
-    setShowClearNvelopes(false);
-    await resetAllNvelopes(envelopes, setEnvelopes, activeBudgetId);
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "RESET",
-        description: "Reset Nvelopes & Marked Payments as UNPAID",
-        createdAt: firestore.Timestamp.now(),
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId!,
-      func: () => editPayments(paymentsMarkedPaid, activeBudgetId!),
-    });
-    Toast.show({ type: "success", text1: "Nvelopes and Payments reset" });
-  }
-
   async function editCash(spending: boolean) {
     if (cashAmount <= 0 || !user) return;
     setLoadingText(spending ? "Spending Cash..." : "Adding Cash...");
@@ -451,22 +425,6 @@ export default function MainView() {
     });
     resetState();
     Toast.show({ type: "success", text1: spending ? "Cash removed from budget" : "Cash added to budget" });
-  }
-
-  if (showClearEnvelopes) {
-    return (
-      <ConfirmOverlay variant="screen" borderClassName="border-my-black-dark">
-        <MyText className="text-my-black-dark text-center text-lg font-bold">Clear nvelopes & payments?</MyText>
-        <MyText className="text-my-black-dark text-center text-sm">
-          Reset all nvelope amounts to <MyText className="font-bold">$0.00</MyText> and mark every payment{" "}
-          <MyText className="font-bold">unpaid</MyText>. Your available budget total stays the same.
-        </MyText>
-        <View className="gap-2 items-center justify-center w-full mt-1">
-          <Btn color="gold" w="w-full" h="h-[3.25rem]" text="Clear" onPress={handleResetEnvelopesAndPaid} />
-          <Btn color="red" w="w-full" h="h-[3.25rem]" text="Go Back" onPress={() => setShowClearNvelopes(false)} />
-        </View>
-      </ConfirmOverlay>
-    );
   }
 
   if (showDeletePayment && payDate && paymentToEdit) {

@@ -157,7 +157,7 @@ export default function PaymentMap({
           ? getNextOccurrenceForPaidUI(storedPayment, paidToggleContext.payPeriodInterval, paidToggleContext.payDate, {
               today: paidToggleContext.today,
             }).occurrence
-          : resolvePaymentForPaidToggle(p, paymentsThisPeriod, { ...paidToggleContext, allBillsView: true });
+          : resolvePaymentForPaidToggle(p, paymentsThisPeriod, paidToggleContext);
 
     const allBillsPaidState =
       listView === "ALL" && paidToggleContext && storedPayment

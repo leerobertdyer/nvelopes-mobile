@@ -98,8 +98,6 @@ export function computeUpdatedPayment(original: Payment, virtual: Payment): Paym
 export type PaidToggleContext = {
   payPeriodInterval: Interval;
   payDate: Timestamp;
-  /** Stored bill row from All Bills (not a current-period virtual row). */
-  allBillsView?: boolean;
   today?: Date;
 };
 
@@ -258,21 +256,3 @@ export function resolvePaymentForPaidToggle(
   return buildVirtualOccurrence(payment, occurrenceDate);
 }
 
-export function getOriginalIdFromVirtualId(id: string, interval?: Interval) {
-  if (interval) {
-    const suffix = `-${interval}-`;
-    const idx = id.indexOf(suffix);
-    if (idx > 0) return id.slice(0, idx);
-  }
-  return id.includes("-WEEKLY-")
-    ? id.split("-WEEKLY-")[0]
-    : id.includes("-BIWEEKLY-")
-      ? id.split("-BIWEEKLY-")[0]
-      : id.includes("-SPLIT-")
-        ? id.split("-SPLIT-")[0]
-        : id.includes("-MONTHLY-")
-          ? id.split("-MONTHLY-")[0]
-          : id.includes("-YEARLY-")
-            ? id.split("-YEARLY-")[0]
-            : id;
-}

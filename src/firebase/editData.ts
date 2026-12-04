@@ -71,14 +71,6 @@ export async function updateBudgetStateAndDBB(
   setTotalSpendingBudget(newBudget);
 }
 
-export async function resetAllNvelopes(nvelopes: Nvelope[], setEnvelopes: (e: Nvelope[]) => void, budgetId: string) {
-  const updatedNvelopes = [...nvelopes].map((n) => {
-    return { ...n, spent: 0, total: 0, paid: false };
-  });
-  await editEnvelopes(updatedNvelopes, budgetId);
-  setEnvelopes(updatedNvelopes);
-}
-
 export async function editEnvelopes(envelopes: Nvelope[], budgetId: string) {
   const toFixedEnvelopes = envelopes.map((e: Nvelope) => ({
     ...e,
