@@ -51,30 +51,36 @@ export default function Nvelopes() {
   const nvelopesTotal = envelopes.reduce((acc, n) => n.total - n.spent + acc, 0);
 
   return (
-    <View className="justify-between items-center w-full flex-1 mb-4">
-      <View className="w-full bg-my-black-light px-4 py-2.5 mb-2 flex-row items-center justify-around">
-        <MyText numberOfLines={1} className="text-my-white-light text-sm font-semibold">
-          {activeBudgetName}
-        </MyText>
-        <View className="flex-row items-center gap-2 shrink-0">
-          <MyText className="text-my-white-light/70 text-xs uppercase">Nvelopes Total</MyText>
-          <MyText className="text-lg font-bold text-my-green-light">${nvelopesTotal.toFixed(2)}</MyText>
+    <View className="w-full flex-1 mb-4">
+      <View className="w-full shrink-0 mb-2">
+        <View className="w-full bg-my-black-light px-4 py-2.5 flex-row items-center justify-around">
+          <MyText numberOfLines={1} className="text-my-white-light text-sm font-semibold">
+            {activeBudgetName}
+          </MyText>
+          <View className="flex-row items-center gap-2 shrink-0">
+            <MyText className="text-my-white-light/70 text-xs uppercase">Nvelopes Total</MyText>
+            <MyText className="text-lg font-bold text-my-green-light">${nvelopesTotal.toFixed(2)}</MyText>
+          </View>
         </View>
-      </View>
-      <NvelopesActionStrip
-        hasEnvelopes={envelopes.length > 0}
-        unspentTotal={nvelopesTotal}
-        onResetAll={resetAllEnvelopeAmounts}
-        onTakeAll={takeAllUnspentFromEnvelopes}
-      />
-      {envelopes.length > 0 && (
-        <DraggableNvelope
-          onReorder={handleReorderNvelopes}
-          envelopes={envelopes}
-          onPress={(envelope) => setSelectedEnvelopeId(envelope.id)}
+        <NvelopesActionStrip
+          hasEnvelopes={envelopes.length > 0}
+          unspentTotal={nvelopesTotal}
+          onResetAll={resetAllEnvelopeAmounts}
+          onTakeAll={takeAllUnspentFromEnvelopes}
         />
-      )}
-      <Btn color="blue" text="New Nvelope" h="h-[2.5rem]" onPress={() => setIsAdding(true)} />
+      </View>
+      <View className="flex-1 w-full items-center justify-center">
+        {envelopes.length > 0 && (
+          <DraggableNvelope
+            onReorder={handleReorderNvelopes}
+            envelopes={envelopes}
+            onPress={(envelope) => setSelectedEnvelopeId(envelope.id)}
+          />
+        )}
+      </View>
+      <View className="w-full items-center shrink-0 pt-2">
+        <Btn color="blue" text="New Nvelope" h="h-[2.5rem]" onPress={() => setIsAdding(true)} />
+      </View>
 
       {isAdding && (
         <Modal onRequestClose={() => setIsAdding(false)}>

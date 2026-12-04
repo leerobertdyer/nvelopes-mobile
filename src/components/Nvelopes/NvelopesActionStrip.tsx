@@ -34,7 +34,7 @@ export default function NvelopesActionStrip({
 
   return (
     <>
-      <View className="w-full flex-row border-b-2 border-my-black-dark/20 bg-my-white-base">
+      <View className="w-full flex-row border-t border-my-white-light/20 border-b-2 border-my-black-dark/20 bg-my-white-base">
         <Pressable
           className="flex-1 py-2 items-center border-r border-my-black-dark/20"
           onPress={() => setConfirmAction("reset")}
