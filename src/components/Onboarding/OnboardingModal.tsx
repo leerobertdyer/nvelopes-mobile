@@ -11,7 +11,7 @@ const CARDS = [
   },
   {
     title: "Your available budget",
-    body: "The header shows days until your next pay period and unallocated cash. Use + and − to add income or spend directly, or tap the amount to adjust it.",
+    body: "The header shows days until your next pay period and unallocated cash. Use the green + and red − cash buttons to add income or spend from your budget, or tap the amount to adjust it.",
   },
   {
     title: "Nvelopes",
@@ -48,10 +48,6 @@ export default function OnboardingModal({ visible, onDismiss }: OnboardingModalP
     onDismiss();
   }
 
-  function handleSkip() {
-    closeAndReset();
-  }
-
   function handleNext() {
     if (isLast) closeAndReset();
     else setStep((s) => s + 1);
@@ -63,9 +59,14 @@ export default function OnboardingModal({ visible, onDismiss }: OnboardingModalP
   }
 
   return (
-    <Modal visible={visible} animationType="fade" transparent onRequestClose={handleSkip}>
-      <View className="flex-1 bg-my-black-dark/85 items-center justify-center px-4 py-8">
-        <View className="w-full max-w-md rounded-md border-2 border-my-black-dark bg-my-white-light overflow-hidden">
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={closeAndReset}>
+      <View className="flex-1">
+        <Pressable className="absolute inset-0 bg-my-black-dark/85" onPress={closeAndReset} accessibilityLabel="Close onboarding" />
+        <View className="flex-1 items-center justify-center px-4 py-8" pointerEvents="box-none">
+        <View
+          className="w-full max-w-md rounded-md border-2 border-my-black-dark bg-my-white-light overflow-hidden"
+          pointerEvents="auto"
+        >
           <View className="bg-my-green-dark px-4 py-3 items-center">
             <MyText className="text-my-white-light font-bold text-lg">How Nvelopes works</MyText>
             <View className="flex-row gap-2 mt-3">
@@ -84,14 +85,9 @@ export default function OnboardingModal({ visible, onDismiss }: OnboardingModalP
           </ScrollView>
 
           <View className="px-4 pb-4 pt-2 gap-2 border-t border-my-black-dark/15">
-            <View className="flex-row justify-between items-center gap-2">
-              <Pressable onPress={handleSkip} className="py-2 px-1">
-                <MyText className="text-my-blue-dark text-sm font-semibold">Skip</MyText>
-              </Pressable>
-              <MyText className="text-my-black-light text-xs">
-                {step + 1} of {CARDS.length}
-              </MyText>
-            </View>
+            <MyText className="text-my-black-light text-xs text-center">
+              {step + 1} of {CARDS.length}
+            </MyText>
             <Btn
               color="gold"
               w="w-full"
@@ -99,8 +95,9 @@ export default function OnboardingModal({ visible, onDismiss }: OnboardingModalP
               text={isLast ? "Get started" : "Next"}
               onPress={handleNext}
             />
-            <ActionButtonBar onBack={handleBack} />
+            {!isFirst && <ActionButtonBar onBack={handleBack} />}
           </View>
+        </View>
         </View>
       </View>
     </Modal>

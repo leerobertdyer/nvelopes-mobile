@@ -58,9 +58,11 @@ export default function Header({ handleAddCash, handleSpendCash }: { handleSpend
     return (
       <Pressable
         onPress={handleAddCash}
-        className="bg-my-green-light border-2 border-my-black-dark rounded-lg p-[1px] h-[3.25rem] w-[3.25rem] justify-center items-center"
+        className="bg-my-green-light border-2 border-my-black-dark rounded-lg h-[3.25rem] w-[3.25rem] justify-center items-center"
+        accessibilityLabel="Add cash to budget"
       >
-        <MyIcon type={"CASH"} size={30} strokeWidth={6} />
+        <MyText className="text-lg font-bold text-my-black-dark leading-none -mb-0.5">+</MyText>
+        <MyIcon type={"CASH"} size={22} strokeWidth={5} />
       </Pressable>
     );
   }
@@ -69,9 +71,11 @@ export default function Header({ handleAddCash, handleSpendCash }: { handleSpend
     return (
       <Pressable
         onPress={handleSpendCash}
-        className="bg-my-red-light border-2 border-my-black-dark rounded-lg p-[1px] h-[3.25rem] w-[3.25rem] justify-center items-center"
+        className="bg-my-red-light border-2 border-my-black-dark rounded-lg h-[3.25rem] w-[3.25rem] justify-center items-center"
+        accessibilityLabel="Spend cash from budget"
       >
-        <MyIcon type={"CASH"} size={30} strokeWidth={6} />
+        <MyText className="text-lg font-bold text-my-black-dark leading-none -mb-0.5">−</MyText>
+        <MyIcon type={"CASH"} size={22} strokeWidth={5} />
       </Pressable>
     );
   }
