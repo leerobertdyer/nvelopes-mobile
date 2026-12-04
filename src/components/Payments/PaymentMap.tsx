@@ -72,7 +72,7 @@ export default function PaymentMap({
         <Pressable
           onPress={() => toggleExpanded(p)}
           className={`flex-row items-center w-full px-3 py-3 border-t border-my-black-dark/15 ${
-            isPaid ? "bg-my-green-light/30" : "bg-my-white-base"
+            isPaid ? "bg-my-white-dark/20" : "bg-my-white-base"
           } ${isExpanded ? "bg-my-white-dark/40" : ""}`}
         >
           <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-my-white-light overflow-hidden">
