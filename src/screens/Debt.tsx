@@ -7,7 +7,9 @@ import { format, parse } from "date-fns";
 import Toast from "react-native-toast-message";
 import Loading from "../components/Loading";
 import CongratsPaidOffModal from "../components/Payments/CongratsPaidOffModal";
-import BigPayment from "../components/Payments/BigPayment";
+import ExtraPaymentModal from "../components/Payments/ExtraPaymentModal";
+import PaymentRowActionBar from "../components/Payments/PaymentRowActionBar";
+import PaymentForm from "../components/Forms/PaymentForm";
 import MoneyInput from "../components/Payments/MoneyInput";
 import Btn from "../components/Buttons/Btn";
 import NvelopeActionBtns from "../components/Buttons/NvelopeActionBtns";
@@ -92,9 +94,13 @@ export default function Debt() {
   const [extraMonthly, setExtraMonthly] = useState(0);
   const [showEditSnowball, setShowEditSnowball] = useState(false);
   const [showSnowballTarget, setShowSnowballTarget] = useState(false);
-  const [selectedDebtId, setSelectedDebtId] = useState<string | null>(null);
-  const selectedDebtHadBalanceRef = useRef(false);
+  const [expandedDebtId, setExpandedDebtId] = useState<string | null>(null);
+  const [debtPendingDelete, setDebtPendingDelete] = useState<Payment | null>(null);
   const [showDeletePayment, setShowDeletePayment] = useState(false);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [paymentToEdit, setPaymentToEdit] = useState<Payment | null>(null);
+  const [extraPaymentTarget, setExtraPaymentTarget] = useState<Payment | null>(null);
+  const selectedDebtHadBalanceRef = useRef(false);
   const [payoffWarningDebtId, setPayoffWarningDebtId] = useState<string | null>(null);
   const [pendingPayoff, setPendingPayoff] = useState<{
     paidOffPayment: Payment;
@@ -168,8 +174,6 @@ export default function Debt() {
     updateAllPayOffDatesIfNeeded();
   }, [updateAllPayOffDatesIfNeeded]);
 
-  const selectedDebt = selectedDebtId ? (payments.find((p) => p.id === selectedDebtId) ?? null) : null;
-
   const debtsByLowestOwed = useMemo(
     () => [...debts].filter((d) => (d.total ?? 0) > 0).sort((a, b) => (a.total ?? 0) - (b.total ?? 0)),
     [debts],
@@ -210,13 +214,14 @@ export default function Debt() {
   }
 
   async function deleteBill() {
-    if (!user || !activeBudgetId || !selectedDebt) return;
-    const debtToDelete = selectedDebt;
+    if (!user || !activeBudgetId || !debtPendingDelete) return;
+    const debtToDelete = debtPendingDelete;
     const originalId = removeVirtualIdPortion(debtToDelete);
     const updatedPayments = payments.filter((p) => removeVirtualIdPortion(p) !== originalId);
     setPayments(updatedPayments);
     setShowDeletePayment(false);
-    setSelectedDebtId(null);
+    setDebtPendingDelete(null);
+    setExpandedDebtId(null);
     await editDatabaseWithTransaction({
       t: {
         id: createTransactionId(user),
@@ -260,16 +265,25 @@ export default function Debt() {
     }
   }
 
-  function openDebt(d: Payment) {
+  function toggleDebtExpanded(d: Payment) {
+    setExpandedDebtId((prev) => (prev === d.id ? null : d.id));
+  }
+
+  function openDebtForm(d: Payment) {
+    setPaymentToEdit(d);
+    setShowPaymentForm(true);
+  }
+
+  function handleExtraPayment(d: Payment) {
     selectedDebtHadBalanceRef.current = (d.total ?? 0) > 0;
-    setSelectedDebtId(d.id);
+    setExtraPaymentTarget(d);
   }
 
   function handlePaymentUpdated(updated: Payment) {
     if (!selectedDebtHadBalanceRef.current || updated.type !== "DEBT" || (updated.total ?? 0) > 0) return;
     selectedDebtHadBalanceRef.current = false;
     const updatedPayments = payments.map((p) => (p.id === updated.id ? updated : p));
-    setSelectedDebtId(null);
+    setExpandedDebtId(null);
     setPendingPayoff({
       paidOffPayment: updated,
       paymentsAtPayoff: updatedPayments,
@@ -375,7 +389,7 @@ export default function Debt() {
   }
 
   function handleDeleteBill(p: Payment) {
-    setSelectedDebtId(p.id);
+    setDebtPendingDelete(p);
     setShowDeletePayment(true);
   }
 
@@ -468,7 +482,7 @@ export default function Debt() {
               </View>
               {debtsMissingInfo.map((d) => (
                 <View key={d.id} className="flex-row items-center py-2.5 border-b border-my-black-dark/10">
-                  <Pressable className="flex-[3]" onPress={() => openDebt(d)}>
+                  <Pressable className="flex-[3]" onPress={() => openDebtForm(d)}>
                     <MyText numberOfLines={1} className="text-sm text-my-blue-dark underline">
                       {d.name}
                     </MyText>
@@ -556,40 +570,51 @@ export default function Debt() {
           {debtsByLowestOwed.map((d) => {
             const cannotPayOff = d.paymentsLeft == null || d.payOffDate == null;
             const isTarget = d.id === effectiveSnowballTargetId;
+            const isExpanded = expandedDebtId === d.id;
             return (
-              <Pressable
-                key={d.id}
-                onPress={() => openDebt(d)}
-                className={`flex-row items-center px-4 py-3 border-t border-my-black-dark/20 ${
-                  isTarget ? "bg-my-blue-light/30" : "bg-my-white-dark/40"
-                }`}
-              >
-                <View className="flex-[4] pr-2">
-                  <View className="flex-row items-center gap-1">
-                    <MyText numberOfLines={1} className="text-sm font-bold text-my-black-dark shrink">
-                      {isTarget ? `❄️ ${d.name}` : d.name}
-                    </MyText>
-                    {cannotPayOff && (
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          setPayoffWarningDebtId(d.id);
-                        }}
-                        hitSlop={8}
-                      >
-                        <Entypo name="warning" size={14} color="#ad0241" />
-                      </Pressable>
-                    )}
+              <View key={d.id}>
+                <Pressable
+                  onPress={() => toggleDebtExpanded(d)}
+                  className={`flex-row items-center px-4 py-3 border-t border-my-black-dark/20 ${
+                    isTarget ? "bg-my-blue-light/30" : "bg-my-white-dark/40"
+                  } ${isExpanded ? "bg-my-white-dark/60" : ""}`}
+                >
+                  <View className="flex-[4] pr-2">
+                    <View className="flex-row items-center gap-1">
+                      <MyText numberOfLines={1} className="text-sm font-bold text-my-black-dark shrink">
+                        {isTarget ? `❄️ ${d.name}` : d.name}
+                      </MyText>
+                      {cannotPayOff && (
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            setPayoffWarningDebtId(d.id);
+                          }}
+                          hitSlop={8}
+                        >
+                          <Entypo name="warning" size={14} color="#ad0241" />
+                        </Pressable>
+                      )}
+                    </View>
+                    {d.payOffDate && <MyText className="text-[11px] text-my-black-light">Payoff: {d.payOffDate}</MyText>}
                   </View>
-                  {d.payOffDate && <MyText className="text-[11px] text-my-black-light">Payoff: {d.payOffDate}</MyText>}
-                </View>
 
-                <MyText className="flex-[2] text-center text-sm text-my-black-light">
-                  {d.interestRate != null ? `${d.interestRate}%` : "—"}
-                </MyText>
+                  <MyText className="flex-[2] text-center text-sm text-my-black-light">
+                    {d.interestRate != null ? `${d.interestRate}%` : "—"}
+                  </MyText>
 
-                <MyText className="flex-[3] text-right text-sm font-bold text-my-red-dark">${(d.total ?? 0).toFixed(2)}</MyText>
-              </Pressable>
+                  <MyText className="flex-[3] text-right text-sm font-bold text-my-red-dark">${(d.total ?? 0).toFixed(2)}</MyText>
+                </Pressable>
+                {isExpanded && (
+                  <PaymentRowActionBar
+                    payment={d}
+                    mode="debt"
+                    onEdit={() => openDebtForm(d)}
+                    onDelete={() => handleDeleteBill(d)}
+                    onExtra={() => handleExtraPayment(d)}
+                  />
+                )}
+              </View>
             );
           })}
         </View>
@@ -657,46 +682,59 @@ export default function Debt() {
         </Modal>
       )}
 
-      {/* Debt Detail & Delete Confirmation Modal (single Modal avoids iOS swap bug) */}
-      {selectedDebt && (
+      {showDeletePayment && debtPendingDelete && (
         <Modal
+          transparent
+          animationType="fade"
           onRequestClose={() => {
-            if (showDeletePayment) {
-              setShowDeletePayment(false);
-            } else {
-              setSelectedDebtId(null);
-            }
+            setShowDeletePayment(false);
+            setDebtPendingDelete(null);
           }}
         >
-          {showDeletePayment ? (
-            <View className="w-full h-full bg-my-black-dark items-center justify-center p-4">
-              <View className="w-full justify-center items-center gap-3">
-                <MyText className="p-4 text-my-white-dark w-full text-center text-lg">
-                  Are you sure you want to delete "{selectedDebt.name}"?
-                </MyText>
-                <MyText className="text-xs text-my-white-light text-center mb-4">
-                  Removing this debt will not change your available budget.
-                </MyText>
-                <View className="gap-2 items-center justify-center w-[95%]">
-                  <Btn text="Delete" color="gold" onPress={deleteBill} />
-                  <Btn text="Go Back" color="red" onPress={() => setShowDeletePayment(false)} />
-                </View>
+          <View className="w-full h-full bg-my-black-dark/90 items-center justify-center p-4">
+            <View className="w-full max-w-[24rem] justify-center items-center gap-3 bg-my-white-light border-2 border-my-red-dark rounded-md p-5">
+              <MyText className="p-2 text-my-black-dark w-full text-center text-lg">
+                Are you sure you want to delete "{debtPendingDelete.name}"?
+              </MyText>
+              <MyText className="text-xs text-my-black-light text-center mb-2">
+                Removing this debt will not change your available budget.
+              </MyText>
+              <View className="gap-2 items-center justify-center w-full">
+                <Btn text="Delete" color="gold" w="w-full" h="h-[3.25rem]" onPress={deleteBill} />
+                <Btn
+                  text="Go Back"
+                  color="red"
+                  w="w-full"
+                  h="h-[3.25rem]"
+                  onPress={() => {
+                    setShowDeletePayment(false);
+                    setDebtPendingDelete(null);
+                  }}
+                />
               </View>
             </View>
-          ) : (
-            <View className="flex-1 bg-my-white-light">
-              <BigPayment
-                handleUpdatePaid={null}
-                handleDeleteBill={handleDeleteBill}
-                handleBack={() => setSelectedDebtId(null)}
-                resetState={() => setSelectedDebtId(null)}
-                paymentToEdit={selectedDebt}
-                onPaymentUpdated={handlePaymentUpdated}
-              />
-            </View>
-          )}
+          </View>
         </Modal>
       )}
+
+      {showPaymentForm && user && paymentToEdit && (
+        <Modal onRequestClose={() => setShowPaymentForm(false)}>
+          <PaymentForm
+            paymentToEdit={paymentToEdit}
+            user={user}
+            handleBack={() => {
+              setShowPaymentForm(false);
+              setPaymentToEdit(null);
+            }}
+          />
+        </Modal>
+      )}
+
+      <ExtraPaymentModal
+        payment={extraPaymentTarget}
+        onClose={() => setExtraPaymentTarget(null)}
+        onPaymentUpdated={handlePaymentUpdated}
+      />
 
       {/* Payoff Warning Modal */}
       {warningDebt && (

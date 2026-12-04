@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ViewContent, type Payment } from "../types";
 import {
   addTransaction,
@@ -27,7 +27,7 @@ import { useAuth } from "../context/AuthContext/useAuth";
 import { useBudget } from "../context/BudgetContext/useBudget";
 import { Button, Pressable, ScrollView, Text, View } from "react-native";
 import CongratsPaidOffModal from "./Payments/CongratsPaidOffModal";
-import BigPayment from "./Payments/BigPayment";
+import ExtraPaymentModal from "./Payments/ExtraPaymentModal";
 import PaymentForm from "./Forms/PaymentForm";
 import PaymentMap from "./Payments/PaymentMap";
 import { MyText } from "./MyText";
@@ -65,6 +65,8 @@ export default function MainView() {
   const [paymentToEdit, setPaymentToEdit] = useState<Payment | null>(null);
   const [showPaymentInputs, setShowPaymentInputs] = useState(false);
   const [showDeletePayment, setShowDeletePayment] = useState(false);
+  const [extraPaymentTarget, setExtraPaymentTarget] = useState<Payment | null>(null);
+  const hadDebtBalanceBeforeExtraRef = useRef(false);
 
   const [isAddingCash, setIsAddingCash] = useState(false);
   const [isSpendingCash, setIsSpendingCash] = useState(false);
@@ -92,7 +94,7 @@ export default function MainView() {
     return virtual.filter((p) => !(p.type === "DEBT" && p.total != null && p.total <= 0));
   }, [payments, payDate, payPeriodInterval]);
 
-  async function handleEditPayment(p: Payment) {
+  function handleEditPayment(p: Payment) {
     setPaymentToEdit(p);
     setShowPaymentInputs(true);
   }
@@ -100,6 +102,19 @@ export default function MainView() {
   function handleDeleteBill(p: Payment) {
     setPaymentToEdit(p);
     setShowDeletePayment(true);
+  }
+
+  function handleExtraPayment(p: Payment) {
+    hadDebtBalanceBeforeExtraRef.current = p.type === "DEBT" && (p.total ?? 0) > 0;
+    setExtraPaymentTarget(p);
+  }
+
+  function handleExtraPaymentUpdated(updated: Payment) {
+    if (!hadDebtBalanceBeforeExtraRef.current || updated.type !== "DEBT" || (updated.total ?? 0) > 0) return;
+    hadDebtBalanceBeforeExtraRef.current = false;
+    const originalId = removeVirtualIdPortion(updated);
+    const paymentsAtPayoff = payments.map((pay) => (removeVirtualIdPortion(pay) === originalId ? updated : pay));
+    void handleDebtPayoff({ ...updated, id: originalId }, paymentsAtPayoff);
   }
 
   async function deleteBill() {
@@ -447,35 +462,8 @@ export default function MainView() {
     );
   }
 
-  if (showPaymentInputs) {
-    if (paymentToEdit) {
-      return (
-        <>
-          <BigPayment
-            handleUpdatePaid={handleUpdatePaid}
-            resetState={resetPaymentState}
-            handleBack={resetPaymentState}
-            paymentToEdit={paymentToEdit}
-            handleDeleteBill={handleDeleteBill}
-            onPaymentUpdated={setPaymentToEdit}
-          />
-          {pendingPayoff && (
-            <CongratsPaidOffModal
-              // Remount on each payoff (including cascades) so the roll/target/surplus
-              // choices don't carry stale state from the previous debt.
-              key={pendingPayoff.paidOffPayment.id}
-              debtName={pendingPayoff.paidOffPayment.name}
-              freedUpAmount={pendingPayoff.paidOffPayment.amount ?? 0}
-              remainder={pendingPayoff.remainder}
-              candidates={payoffCandidates}
-              defaultTargetId={payoffCandidates[0]?.id ?? null}
-              onConfirm={handleConfirmPayoff}
-              onDecline={handleDeclinePayoffRoll}
-            />
-          )}
-        </>
-      );
-    } else if (user) return <PaymentForm paymentToEdit={null} user={user} handleBack={resetPaymentState} />;
+  if (showPaymentInputs && user) {
+    return <PaymentForm paymentToEdit={paymentToEdit} user={user} handleBack={resetPaymentState} />;
   }
 
   if (showBudgetWarning) {
@@ -561,6 +549,8 @@ export default function MainView() {
                 paymentsThisPeriod={paymentsThisPeriod}
                 handleUpdatePaid={handleUpdatePaid}
                 handleEditBill={handleEditPayment}
+                handleDeleteBill={handleDeleteBill}
+                handleExtraPayment={handleExtraPayment}
               />
             ) : content === "DEBT" ? (
               <Debt />
@@ -573,11 +563,24 @@ export default function MainView() {
         </DraxProvider>
         {content === "BILLS" && (
           <View className="mb-2 w-full">
-            <Btn color="red" text="New Bill" h="h-[2.5rem] mb-2" onPress={() => setShowPaymentInputs(true)} />
+            <Btn
+              color="red"
+              text="New Bill"
+              h="h-[2.5rem] mb-2"
+              onPress={() => {
+                setPaymentToEdit(null);
+                setShowPaymentInputs(true);
+              }}
+            />
           </View>
         )}
         <ContentSelector content={content} setContent={setContent} />
       </View>
+      <ExtraPaymentModal
+        payment={extraPaymentTarget}
+        onClose={() => setExtraPaymentTarget(null)}
+        onPaymentUpdated={handleExtraPaymentUpdated}
+      />
       {pendingPayoff && (
         <CongratsPaidOffModal
           // Remount on each payoff (including cascades) so the roll/target/surplus
