@@ -10,8 +10,6 @@ import Toast from "react-native-toast-message";
 import { useEffect, useState } from "react";
 import {
   AsyncStorageBackup,
-  editPayDate,
-  editPayPeriodInterval,
   getAsyncStorageBackup,
   getSafeBackups,
   restoreFromSafeBackup,
@@ -24,10 +22,7 @@ import { Picker } from "@react-native-picker/picker";
 import UndoRestoreLastBackup from "./UndoRestoreLastBackupModal";
 import LeaveBudgetModal from "./LeaveBudgetModal";
 import { format } from "date-fns";
-import MyIcon from "../../components/MyIcon";
-import firestore from "@react-native-firebase/firestore";
 import BudgetSettingsFields from "../../components/Forms/BudgetSettingsFields";
-const { Timestamp } = firestore;
 
 interface IBudgetDetails {
   setShowDeleteBudgetConfirm: (b: boolean) => void;
@@ -42,8 +37,7 @@ export default function BudgetDetails({
 }: IBudgetDetails) {
   const { user } = useAuth();
   const { activeBudgetId, budgets, refetchBudgets } = useBudget();
-  const { setPayments, setEnvelopes, setTotalSpendingBudget, payDate, payPeriodInterval, setPayDate, setPayPeriodInterval } =
-    useDatabase();
+  const { setPayments, setEnvelopes, setTotalSpendingBudget, payDate, payPeriodInterval } = useDatabase();
 
   // Budget Sharing
   const [sharing, setSharing] = useState(false);
@@ -63,13 +57,6 @@ export default function BudgetDetails({
   // asyncStorageBackup for undo last restore
   const [asyncStorageBackup, setAsyncStorageBackup] = useState<AsyncStorageBackup | null>(null);
   const [safeBackups, setSafeBackups] = useState<Array<BackupData & { id: string }>>([]);
-
-  // Show Budget Inputs
-  const [showEditBudget, setShowEditBudget] = useState(false);
-
-  // Budget State
-  const [newBudgetInterval, setNewBudgetInterval] = useState(payPeriodInterval);
-  const [newBudgetPayDate, setNewBudgetPayDate] = useState(payDate);
 
   const budget = budgets.find((b) => b.id === activeBudgetId);
 
@@ -171,20 +158,6 @@ export default function BudgetDetails({
       setShowShareBudgetModal(false);
       setSharing(false);
     }
-  }
-
-  async function handleSave() {
-    if (!activeBudgetId || !user) return;
-    if (newBudgetInterval !== payPeriodInterval) {
-      await editPayPeriodInterval(newBudgetInterval, activeBudgetId);
-      setPayPeriodInterval(newBudgetInterval);
-    }
-    if (newBudgetPayDate && newBudgetPayDate !== payDate) {
-      await editPayDate(newBudgetPayDate?.toDate(), activeBudgetId);
-      setPayDate(newBudgetPayDate);
-    }
-    await refetchBudgets();
-    setShowEditBudget(false);
   }
 
   if (sharing) return <Loading text="Sharing..." />;
@@ -327,58 +300,30 @@ export default function BudgetDetails({
 
       {/* Active Budget */}
       <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
-        <Pressable
-          onPress={() => (showEditBudget ? setShowEditBudget(false) : setShowEditBudget(true))}
-          className="bg-my-blue-dark px-4 py-2.5 flex-row items-center justify-between"
-        >
+        <View className="bg-my-blue-dark px-4 py-2.5">
           <MyText className="text-my-white-light text-base font-bold">Active Budget</MyText>
-          <MyIcon type={showEditBudget ? "X" : "EDIT"} size={18} color="#fff2d9" strokeWidth={showEditBudget ? 8 : 2} />
-        </Pressable>
+        </View>
         <View className="bg-my-white-dark/40 px-4 py-3 gap-3">
-          {!showEditBudget && payDate ? (
-            <>
-              <View className="flex-row justify-between">
-                <MyText className="text-my-black-light text-xs">Name</MyText>
-                <MyText className="text-my-black-dark font-semibold" numberOfLines={1}>
-                  {budget!.name}
-                </MyText>
-              </View>
-              <View className="flex-row justify-between">
-                <MyText className="text-my-black-light text-xs">Pay period</MyText>
-                <MyText className="text-my-black-dark">{payPeriodInterval?.toLowerCase()}</MyText>
-              </View>
-              <View className="flex-row justify-between">
-                <MyText className="text-my-black-light text-xs">Pay date</MyText>
-                <MyText className="text-my-black-dark">{format(payDate.toDate(), "E MM-dd-yy")}</MyText>
-              </View>
-            </>
-          ) : (
-            payDate && (
-              <BudgetSettingsFields
-                budgetMeta={budget}
-                mode="edit"
-                intervalValue={newBudgetInterval}
-                onIntervalChange={(i) => setNewBudgetInterval(i)}
-                payDate={newBudgetPayDate?.toDate() ?? payDate.toDate()}
-                onPayDateChange={(d) =>
-                  setNewBudgetPayDate(Timestamp.fromDate(new Date(d.year, d.month - 1, d.day)))
-                }
-                intervalLabel="Pay period interval"
-                onSave={handleSave}
-              />
-            )
+          {payDate && (
+            <BudgetSettingsFields
+              budgetMeta={budget}
+              mode="edit"
+              intervalValue={payPeriodInterval ?? null}
+              onIntervalChange={() => {}}
+              payDate={payDate.toDate()}
+              onPayDateChange={() => {}}
+              intervalLabel="Pay period"
+            />
           )}
-          {!showEditBudget && (
-            <View className="gap-2 pt-1 border-t border-my-black-dark/15">
-              <Btn text="Switch Budget" h="h-[2.5rem]" color="gold" onPress={onSwitchBudget} />
-              <Btn text="New Budget" h="h-[2.5rem]" color="green" onPress={onNewBudget} />
-            </View>
-          )}
+          <View className="gap-2 pt-1 border-t border-my-black-dark/15">
+            <Btn text="Switch Budget" h="h-[2.5rem]" color="gold" onPress={onSwitchBudget} />
+            <Btn text="New Budget" h="h-[2.5rem]" color="green" onPress={onNewBudget} />
+          </View>
         </View>
       </View>
 
       {/* Sharing & Members */}
-      {(isOwner || nonOwnerMembers.length > 0) && !showEditBudget && (
+      {(isOwner || nonOwnerMembers.length > 0) && (
         <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
           <View className="bg-my-green-dark px-4 py-2.5">
             <MyText className="text-my-white-light text-base font-bold">Sharing & Members</MyText>
@@ -415,7 +360,7 @@ export default function BudgetDetails({
       )}
 
       {/* Backups */}
-      {isOwner && !showEditBudget && (safeBackups.length > 0 || asyncStorageBackup) && (
+      {isOwner && (safeBackups.length > 0 || asyncStorageBackup) && (
         <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
           <View className="bg-my-black-light px-4 py-2.5">
             <MyText className="text-my-white-light text-base font-bold">Backups</MyText>
@@ -436,7 +381,7 @@ export default function BudgetDetails({
       )}
 
       {/* Danger zone */}
-      {!showEditBudget && (isOwner || isMember) && (
+      {(isOwner || isMember) && (
         <View className="w-full rounded-md border-2 border-my-red-dark overflow-hidden bg-white">
           <View className="bg-my-red-dark px-4 py-2.5">
             <MyText className="text-my-white-light text-base font-bold">Danger Zone</MyText>

@@ -42,9 +42,9 @@ export default function Header({
 
   function BudgetNameButton() {
     return (
-      <Pressable onPress={showBudgetSettings} className="w-full flex-row justify-center items-start gap-2 mb-4">
+      <Pressable onPress={showBudgetSettings} className="w-full flex-row justify-center items-center gap-2 mb-4">
+        <MyText className="text-md font-semibold text-my-blue-dark w-fit">{activeBudgetName}</MyText>
         <MyIcon type="EDIT" size={20} color="#2b4c7e" />
-        <MyText className="text-md font-semibold text-my-blue-dark mb-2 w-fit">{activeBudgetName}</MyText>
       </Pressable>
     );
   }

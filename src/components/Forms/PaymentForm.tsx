@@ -1,4 +1,4 @@
-import { Calendar, DateData } from "react-native-calendars";
+import DateDropdownPicker from "./DateDropdownPicker";
 import { BIWEEKLY, MONTHLY, SPLIT, WEEKLY, YEARLY } from "../../constants";
 import type { Interval, Payment, PaymentTypeOption } from "../../types";
 import { useState } from "react";
@@ -33,8 +33,8 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
   const { activeBudgetId } = useBudget();
   const { payPeriodInterval, payments, setPayments } = useDatabase();
 
-  const [newPaymentDate, setNewPaymentDate] = useState<string>(
-    paymentToEdit?.dueDate.toDate() ? format(paymentToEdit.dueDate.toDate(), "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"), // Default to today's date string if it's a brand new payment
+  const [dueDateValue, setDueDateValue] = useState<Date>(
+    paymentToEdit?.dueDate.toDate() ?? new Date(),
   );
   const [newPayment, setNewPayment] = useState<Payment>(paymentToEdit ?? generateFreshPayment());
   const [interestRateInput, setInterestRateInput] = useState<string>(
@@ -112,13 +112,8 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
     });
   }
 
-  function handleCalendarChange(d: DateData) {
-    const dateString = d.dateString;
-    setNewPaymentDate(dateString);
-
-    const [year, month, day] = dateString.split("-").map(Number);
-    const localDate = new Date(year, month - 1, day);
-
+  function handleDueDateChange(localDate: Date) {
+    setDueDateValue(localDate);
     setNewPayment((prev) => ({
       ...prev,
       dueDate: Timestamp.fromDate(localDate),
@@ -266,34 +261,8 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
             {newPayment.name && newPayment.amount > 0 && (
               <View className="items-center w-full">
                 <MyText className="text-my-white-base">"Due Date"</MyText>
-                <View className="text-black rounded-md overflow-hidden border-2 border-my-white-dark text-center bg-my-white-light p-2 w-[70%]">
-                  <Calendar
-                    markedDates={{
-                      [newPaymentDate]: {
-                        selected: true,
-                        selectedColor: "#fcca68",
-                      },
-                    }}
-                    theme={{
-                      calendarBackground: "#fff2d9",
-                      textSectionTitleColor: "#b6c1cd",
-                      selectedDayTextColor: "#fff2d9",
-                      todayTextColor: "#00adf5",
-                      dayTextColor: "#2d4150",
-                      textDisabledColor: "#d9e1e8",
-                      arrowColor: "orange",
-                      monthTextColor: "#038894",
-                      indicatorColor: "#038894",
-                      textDayFontFamily: "monospace",
-                      textMonthFontFamily: "monospace",
-                      textDayHeaderFontFamily: "monospace",
-                      textDayFontSize: 16,
-                      textMonthFontSize: 16,
-                      textDayHeaderFontSize: 16,
-                    }}
-                    onDayPress={handleCalendarChange}
-                    date={newPaymentDate}
-                  />
+                <View className="rounded-md border-2 border-my-white-dark bg-my-white-light p-2 w-[90%]">
+                  <DateDropdownPicker value={dueDateValue} onChange={handleDueDateChange} />
                 </View>
               </View>
             )}

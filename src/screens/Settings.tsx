@@ -8,7 +8,6 @@ import { Pressable, ScrollView, View, Linking } from "react-native";
 import Btn from "../components/Buttons/Btn";
 import Input from "../components/Input";
 import { MyText } from "../components/MyText";
-import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import signout from "../firebase/signOut";
 import Toast from "react-native-toast-message";
 import { navigationRef, RootStackParamList } from "../../App";
@@ -16,7 +15,6 @@ import SettingsTabBar, { SettingsTab } from "../components/SettingsTabBar";
 import BudgetSettingsPanel from "./budgets/BudgetSettings";
 import { RouteProp, useRoute } from "@react-navigation/native";
 
-type User = FirebaseAuthTypes.User;
 type SettingsRouteProp = RouteProp<RootStackParamList, "Settings">;
 
 type SettingsProps = {
@@ -115,32 +113,6 @@ export default function Settings({ settingsTab: controlledTab, onSettingsTabChan
     navigationRef.navigate("Home" as never);
   }
 
-  function LogoutButton({ user, onPress }: { user: User; onPress: () => void }) {
-    return (
-      <View className="w-full items-center justify-center gap-2">
-        <MyText>You are logged in as </MyText>
-        <MyText className="text-my-blue-dark">{user?.email}</MyText>
-        <Btn text="Log Out" color="red" onPress={onPress} />
-      </View>
-    );
-  }
-
-  function DeleteAccountButton() {
-    return (
-      <Pressable
-        className="justify-center h-fit w-full items-center p-4 bg-my-black-dark rounded-xl border-2 border-my-red-dark my-4"
-        onPress={() => {
-          setShowDeleteAccountConfirm(true);
-          setDeletePasswordStep(false);
-          setDeletePassword("");
-        }}
-      >
-        <MyText className="text-sm font-bold text-my-white-dark">Delete Account</MyText>
-        <MyText className="text-xs text-my-white-light mt-1">Permanently delete your account and all data</MyText>
-      </Pressable>
-    );
-  }
-
   if (showDeleteAccountConfirm) {
     return (
       <View className="bg-my-black-dark h-full p-8 ">
@@ -203,28 +175,73 @@ export default function Settings({ settingsTab: controlledTab, onSettingsTabChan
       {tab === "BUDGET" ? (
         <BudgetSettingsPanel />
       ) : (
-        <View className="items-center justify-start py-4 mb-8">
-          <LogoutButton user={user!} onPress={handleLogOut} />
+        <View className="w-full gap-4 pb-8">
           {user && (
-            <View className="w-full mt-4 h-fit">
-              {currentProviderTypes.includes(providerType) && !hasPassword && (
-                <CreateLoginWithEmail onDone={() => handleAddPassword()} />
-              )}
-              {hasPassword && (
-                <Btn
-                  color="red"
-                  text="Reset Password"
-                  onPress={() => resetPasswordForEmail(user?.email ?? "")}
-                />
-              )}
-              <DeleteAccountButton />
+            <>
+              <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+                <View className="bg-my-blue-dark px-4 py-2.5">
+                  <MyText className="text-my-white-light text-base font-bold">Account</MyText>
+                </View>
+                <View className="bg-my-white-dark/40 px-4 py-3 gap-3">
+                  <View>
+                    <MyText className="text-my-black-light text-xs">Signed in as</MyText>
+                    <MyText className="text-my-black-dark font-semibold">{user.email}</MyText>
+                  </View>
+                  <Btn text="Log Out" color="red" h="h-[2.5rem]" onPress={handleLogOut} />
+                </View>
+              </View>
+
+              {(currentProviderTypes.includes(providerType) && !hasPassword) || hasPassword ? (
+                <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+                  <View className="bg-my-green-dark px-4 py-2.5">
+                    <MyText className="text-my-white-light text-base font-bold">Sign-in & Security</MyText>
+                  </View>
+                  <View className="bg-my-white-dark/40 px-4 py-3 gap-3">
+                    {currentProviderTypes.includes(providerType) && !hasPassword && (
+                      <CreateLoginWithEmail onDone={() => handleAddPassword()} />
+                    )}
+                    {hasPassword && (
+                      <Btn
+                        subtle
+                        color="gold"
+                        text="Reset password"
+                        h="h-[2.5rem]"
+                        onPress={() => resetPasswordForEmail(user.email ?? "")}
+                      />
+                    )}
+                  </View>
+                </View>
+              ) : null}
+
+              <View className="w-full rounded-md border-2 border-my-red-dark overflow-hidden bg-white">
+                <View className="bg-my-red-dark px-4 py-2.5">
+                  <MyText className="text-my-white-light text-base font-bold">Danger Zone</MyText>
+                </View>
+                <View className="bg-my-white-dark/40 px-4 py-3 gap-2">
+                  <Btn
+                    subtle
+                    text="Delete account"
+                    h="h-[2.5rem]"
+                    color="red"
+                    onPress={() => {
+                      setShowDeleteAccountConfirm(true);
+                      setDeletePasswordStep(false);
+                      setDeletePassword("");
+                    }}
+                  />
+                  <MyText className="text-my-black-light text-xs text-center">
+                    Permanently deletes your account and all budgets.
+                  </MyText>
+                </View>
+              </View>
+
               <Pressable
-                className="mt-6 items-center py-2"
+                className="items-center py-2"
                 onPress={() => Linking.openURL("https://www.nvelopes.app/privacy")}
               >
                 <MyText className="text-my-blue-dark underline text-sm">Privacy Policy</MyText>
               </Pressable>
-            </View>
+            </>
           )}
         </View>
       )}

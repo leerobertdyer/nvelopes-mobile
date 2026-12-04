@@ -93,11 +93,10 @@ export function calculateIntervalsFromPastDate(i: Interval, start: Date, today: 
       while (isBefore(start, today)) {
         start = addYears(start, 1);
       }
-      // If today IS the period start, return it directly
       if (startOfDay(start).getTime() === startOfDay(today).getTime()) {
         return start;
       }
-      return start;
+      return subYears(start, 1);
     }
     case SPLIT:
       return calculateIntervalsFromPastDate(MONTHLY, start, today);

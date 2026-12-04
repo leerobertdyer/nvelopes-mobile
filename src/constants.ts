@@ -10,6 +10,10 @@ export const FIXED = "FIXED";
 export const BILL = "BILL";
 export const DEBT = "DEBT";
 
+/** Pay period options for budget settings & first-time setup (not bill/debt frequency). */
+export const PAY_PERIOD_INTERVALS = [WEEKLY, BIWEEKLY, MONTHLY] as const;
+export type PayPeriodInterval = (typeof PAY_PERIOD_INTERVALS)[number];
+
 /** id of the synthetic "payment" that tracks accumulated snowball funds. */
 export const SNOWBALL_PAYMENT_ID = "SNOWBALL";
 /** display name for the snowball row; kept for legacy rows that only have a name match. */

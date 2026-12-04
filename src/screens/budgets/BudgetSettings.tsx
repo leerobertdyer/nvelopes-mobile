@@ -8,7 +8,6 @@ import BudgetSettingsFields from "../../components/Forms/BudgetSettingsFields";
 import { useAuth } from "../../context/AuthContext/useAuth";
 import Input from "../../components/Input";
 import Toast from "react-native-toast-message";
-import { DateData } from "react-native-calendars";
 import DeleteBudgetModal from "./DeleteBudgetModal";
 import BudgetDetails from "./BudgetDetails";
 import BudgetSelector from "./BudgetSelector";
@@ -50,10 +49,6 @@ export default function BudgetSettingsPanel() {
     }
   }
 
-  function handleCalendarChange(d: DateData) {
-    const newDate = new Date(d.year, d.month - 1, d.day);
-    setNewBudgetPayDate(newDate);
-  }
 
   if (showDeleteBudgetConfirm) {
     return <DeleteBudgetModal setShowDeleteBudgetConfirm={setShowDeleteBudgetConfirm} />;
@@ -76,7 +71,7 @@ export default function BudgetSettingsPanel() {
             intervalValue={newBudgetInterval}
             onIntervalChange={(i) => setNewBudgetInterval(i)}
             payDate={newBudgetPayDate ?? null}
-            onPayDateChange={handleCalendarChange}
+            onPayDateChange={setNewBudgetPayDate}
             intervalLabel="Pay period interval"
           />
         </View>
