@@ -1,9 +1,9 @@
 import { format, getMonth } from "date-fns";
 import { useEffect, useState } from "react";
 import Entypo from "@expo/vector-icons/Entypo";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { Payment } from "../../types";
-import { deriveIsPaid, getEffectivePaymentAmount, getNextPayDate } from "../../util/util";
+import { deriveIsPaid, getEffectivePaymentAmount } from "../../util/util";
 import { MyText } from "../MyText";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import TinyTransaction from "../Transactions/TinyTransaction";
@@ -25,12 +25,14 @@ export default function PaymentMap({
   handleExtraPayment,
   paymentsThisPeriod,
 }: PaymentMapProps) {
-  const { payments, payPeriodInterval } = useDatabase();
+  const { payments } = useDatabase();
   const { transactions } = useTransactions();
   const [view, setView] = useState<"CURRENT" | "ALL" | "TRANSACTIONS">("CURRENT");
   const [allMonthlyPayments, setAllMonthlyPayments] = useState<Payment[]>([]);
   const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
-  const { payDate } = useDatabase();
+  const { height: windowHeight } = useWindowDimensions();
+  /** Leave room for header, tab bar, New Bill, and bottom nav so the card border stays visible. */
+  const paymentsListMaxHeight = Math.max(220, windowHeight - 340);
 
   useEffect(() => {
     const currentMonth = getMonth(new Date());
@@ -145,7 +147,7 @@ export default function PaymentMap({
     .toFixed(2)}`;
 
   return (
-    <View className="h-fit w-full mb-8">
+    <View className="h-fit w-full mb-2">
       <View className="w-full flex-row items-center border-y-2 bg-my-white-base">
         <Pressable className="w-1/2" onPress={() => setView("CURRENT")}>
           <MyText className={`text-center px-4 py-2 w-full ${view === "CURRENT" && "bg-my-white-dark"}`}>
@@ -158,8 +160,12 @@ export default function PaymentMap({
         </Pressable>
         <View className="w-[1px] h-full bg-black"></View>
       </View>
-      <ScrollView className="max-h-[32.5rem]">
-        <View className="h-fit w-full mb-8">
+      <ScrollView
+        style={{ maxHeight: paymentsListMaxHeight }}
+        contentContainerClassName="pb-4"
+        nestedScrollEnabled
+      >
+        <View className="h-fit w-full">
           {view === "CURRENT" && (
             <View className="p-4 w-full">
               <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">

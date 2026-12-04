@@ -512,8 +512,8 @@ export default function MainView() {
         {showLoading && <Loading text={loadingText} />}
         <DraxProvider>
           <ScrollView
-            className="w-full h-full"
-            contentContainerClassName="grow items-center"
+            className="w-full flex-1 min-h-0"
+            contentContainerClassName="grow items-center pb-3"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
           >
@@ -562,11 +562,11 @@ export default function MainView() {
           </ScrollView>
         </DraxProvider>
         {content === "BILLS" && (
-          <View className="mb-2 w-full">
+          <View className="w-full items-center pt-3 pb-2 px-4 border-t-2 border-my-black-dark/15 bg-my-white-light">
             <Btn
               color="red"
               text="New Bill"
-              h="h-[2.5rem] mb-2"
+              h="h-[2.5rem]"
               onPress={() => {
                 setPaymentToEdit(null);
                 setShowPaymentInputs(true);
