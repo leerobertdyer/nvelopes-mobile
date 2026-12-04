@@ -37,7 +37,7 @@ import { MyText } from "./MyText";
 import Btn from "./Buttons/Btn";
 import Header from "./Nav/Header";
 import Toast from "react-native-toast-message";
-import { applyAmountToTotal, computeUpdatedPayment, getOriginalIdFromVirtualId, togglePaidDates } from "../util/paymentUtils";
+import { applyAmountToTotal, computeUpdatedPayment, togglePaidDates } from "../util/paymentUtils";
 import { SNOWBALL_PAYMENT_ID } from "../constants";
 import NvelopesContainer from "./Nvelopes/NvelopesContainer";
 import { DraxProvider } from "react-native-drax";
@@ -363,7 +363,7 @@ export default function MainView() {
 
   async function handleUpdatePaid(virtualPayment: Payment) {
     if (!user) return;
-    const originalId = getOriginalIdFromVirtualId(virtualPayment.id);
+    const originalId = removeVirtualIdPortion(virtualPayment);
 
     // Snowball payment routes to its own handler
     if (originalId === SNOWBALL_PAYMENT_ID) {

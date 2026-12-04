@@ -686,6 +686,7 @@ export function isTodayCuspDate(payPeriod: Interval, payDate: Timestamp) {
   return isAfter(end, today) && end.getMonth() !== today.getMonth();
 }
 
+/** Paid state is per occurrence date in paidDates; pay-period changes do not reset it. */
 export function deriveIsPaid(payment: Payment, occurrenceDate?: Date): boolean {
   return (
     payment.paidDates?.some(

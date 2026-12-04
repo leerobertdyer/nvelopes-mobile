@@ -59,7 +59,8 @@ export interface Payment {
   amount: number;
   dueDate: Timestamp;
   interval: Interval;
-  paidDates?: Timestamp[]; // for tracking payments that span multiple intervals (ie WEEKLY | BIWEEKLY | SPLIT)
+  /** Occurrence dates (start-of-day) marked paid. Not cleared on pay-period rollover — each new due date must be marked separately. */
+  paidDates?: Timestamp[];
   paidAmounts?: Record<string, number>; // for DEBT: key = occurrence timestamp string, value = amount applied (so we can reverse on unmark)
   type: PaymentTypeOption;
   isInInterval?: boolean;

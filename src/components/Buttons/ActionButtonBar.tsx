@@ -50,6 +50,7 @@ export interface ActionButtonBarProps {
   variant?: "panel" | "toolbar";
   isPaid?: boolean;
   onTogglePaid?: () => void;
+  onPayAhead?: () => void;
   onExtra?: () => void;
   onTake?: () => void;
   onAdd?: (n: Nvelope) => void;
@@ -66,6 +67,7 @@ export default function ActionButtonBar({
   variant = "panel",
   isPaid,
   onTogglePaid,
+  onPayAhead,
   onExtra,
   onTake,
   onAdd,
@@ -102,6 +104,15 @@ export default function ActionButtonBar({
           strokeWidth={isPaid ? 0 : 0.5}
           compact={compact}
           onPress={onTogglePaid}
+        />
+      )}
+      {onPayAhead && (
+        <ActionBtn
+          label="AHEAD"
+          icon="CASH"
+          className="bg-[#995e00]"
+          compact={compact}
+          onPress={onPayAhead}
         />
       )}
       {onClear && (

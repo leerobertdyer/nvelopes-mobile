@@ -1,0 +1,86 @@
+import { format, startOfDay } from "date-fns";
+import { Modal, Pressable, ScrollView, View } from "react-native";
+import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
+import type { Interval, Payment } from "../../types";
+import { deriveIsPaid, getEffectivePaymentAmount, removeVirtualIdPortion } from "../../util/util";
+import { getUpcomingOccurrencesForPayment } from "../../util/paymentUtils";
+import { MyText } from "../MyText";
+import Btn from "../Buttons/Btn";
+
+type Timestamp = FirebaseFirestoreTypes.Timestamp;
+
+interface PayAheadSheetProps {
+  payment: Payment | null;
+  storedPayments: Payment[];
+  payPeriodInterval: Interval;
+  payDate: Timestamp;
+  visible: boolean;
+  onClose: () => void;
+  onTogglePaid: (virtualPayment: Payment) => void;
+}
+
+export default function PayAheadSheet({
+  payment,
+  storedPayments,
+  payPeriodInterval,
+  payDate,
+  visible,
+  onClose,
+  onTogglePaid,
+}: PayAheadSheetProps) {
+  if (!payment) return null;
+
+  const stored = storedPayments.find((p) => p.id === removeVirtualIdPortion(payment)) ?? payment;
+  const occurrences = getUpcomingOccurrencesForPayment(stored, payPeriodInterval, payDate);
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View className="flex-1 justify-end bg-my-black-dark/80">
+        <View className="w-full max-h-[70%] rounded-t-md border-2 border-my-black-dark bg-my-white-light overflow-hidden">
+          <View className="bg-my-green-dark px-4 py-3 items-center">
+            <MyText className="text-my-white-light font-bold text-base">Pay ahead — {stored.name}</MyText>
+            <MyText className="text-my-white-light/80 text-xs mt-1 text-center">Mark specific due dates paid or unpaid</MyText>
+          </View>
+
+          <ScrollView className="max-h-96" contentContainerClassName="py-2">
+            {occurrences.length === 0 ? (
+              <MyText className="text-center text-my-black-light text-sm py-6 px-4">No upcoming occurrences in this window.</MyText>
+            ) : (
+              occurrences.map((occurrence) => {
+                const due = startOfDay(occurrence.dueDate.toDate());
+                const isPaid = deriveIsPaid(stored, due);
+                const amount =
+                  stored.type === "DEBT"
+                    ? getEffectivePaymentAmount({ ...stored, total: stored.total })
+                    : getEffectivePaymentAmount(occurrence);
+                return (
+                  <Pressable
+                    key={occurrence.id}
+                    onPress={() => onTogglePaid(occurrence)}
+                    className={`flex-row items-center justify-between px-4 py-3 border-t border-my-black-dark/15 ${
+                      isPaid ? "bg-my-white-dark/25" : "bg-my-white-base"
+                    }`}
+                  >
+                    <View>
+                      <MyText className="text-sm font-semibold text-my-black-dark">{format(due, "EEE, MMM d, yyyy")}</MyText>
+                      <MyText className="text-xs text-my-black-light mt-0.5">${amount.toFixed(2)}</MyText>
+                    </View>
+                    <View className={`rounded px-2 py-1 ${isPaid ? "bg-my-green-dark/25" : "bg-my-red-dark/15"}`}>
+                      <MyText className={`text-[10px] font-bold uppercase ${isPaid ? "text-my-green-dark" : "text-my-red-dark"}`}>
+                        {isPaid ? "Paid" : "Due"}
+                      </MyText>
+                    </View>
+                  </Pressable>
+                );
+              })
+            )}
+          </ScrollView>
+
+          <View className="px-4 py-3 border-t border-my-black-dark/15">
+            <Btn color="red" w="w-full" h="h-[2.75rem]" text="Close" onPress={onClose} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
