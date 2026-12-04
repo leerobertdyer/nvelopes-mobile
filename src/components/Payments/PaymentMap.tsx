@@ -149,7 +149,7 @@ export default function PaymentMap({
       <View className="w-full flex-row items-center border-y-2 bg-my-white-base">
         <Pressable className="w-1/2" onPress={() => setView("CURRENT")}>
           <MyText className={`text-center px-4 py-2 w-full ${view === "CURRENT" && "bg-my-white-dark"}`}>
-            Due by {format(getNextPayDate(payPeriodInterval, payDate!), "LLL dd")}
+            This Period
           </MyText>
         </Pressable>
         <View className="w-[1px] h-full bg-black"></View>
