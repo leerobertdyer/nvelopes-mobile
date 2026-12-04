@@ -50,8 +50,8 @@ export default function Nvelopes() {
 
   return (
     <View className="justify-between items-center w-full flex-1 mb-4">
-      <View className="w-full bg-my-black-light px-4 py-2.5 mb-2 flex-row items-center justify-between gap-3">
-        <MyText numberOfLines={1} className="text-my-white-light text-sm font-semibold shrink flex-1">
+      <View className="w-full bg-my-black-light px-4 py-2.5 mb-2 flex-row items-center justify-around">
+        <MyText numberOfLines={1} className="text-my-white-light text-sm font-semibold">
           {activeBudgetName}
         </MyText>
         <View className="flex-row items-center gap-2 shrink-0">

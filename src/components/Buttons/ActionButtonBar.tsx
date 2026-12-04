@@ -26,9 +26,7 @@ function ActionBtn({
   strokeWidth = 1,
   compact = false,
 }: ActionBtnProps) {
-  const sizeClass = compact
-    ? "flex-1 min-w-[4.5rem] max-w-[5.5rem] p-1"
-    : "p-[1px] h-[6rem] w-[6rem]";
+  const sizeClass = compact ? "flex-1 min-w-[4.5rem] max-w-[5.5rem] p-1" : "p-[1px] h-[6rem] w-[6rem]";
 
   return (
     <Pressable
@@ -80,20 +78,31 @@ export default function ActionButtonBar({
 
   const buttons = (
     <>
+      {onBack && (
+        <ActionBtn
+          label="BACK"
+          icon="BACK"
+          color="white"
+          fill="white"
+          strokeWidth={2}
+          className="bg-my-black-light items-center justify-center"
+          compact={compact}
+          onPress={onBack}
+        />
+      )}
       {onTogglePaid && (
         <ActionBtn
-          label={isPaid ? "UNPAID" : "PAID"}
-          icon={isPaid ? "UNPAID" : "PAID"}
-          className={isPaid ? "bg-my-black-light" : "bg-my-green-dark"}
-          fill={isPaid ? "" : "green"}
-          strokeWidth={0.25}
+          label={isPaid ? "PAID" : "UNPAID"}
+          icon={isPaid ? "PAID" : "UNPAID"}
+          className={isPaid ? "bg-my-green-dark" : "bg-my-black-dark/70"}
+          fill={isPaid ? "green" : "white"}
+          color={isPaid ? "green" : "white"}
+          strokeWidth={isPaid ? 0 : 0.5}
           compact={compact}
           onPress={onTogglePaid}
         />
       )}
-      {onExtra && (
-        <ActionBtn label="EXTRA" icon="CASH" className="bg-my-blue-dark" compact={compact} onPress={onExtra} />
-      )}
+      {onExtra && <ActionBtn label="EXTRA" icon="CASH" className="bg-my-blue-dark" compact={compact} onPress={onExtra} />}
       {onAdd && n && (
         <ActionBtn
           label="ADD"
@@ -160,18 +169,6 @@ export default function ActionButtonBar({
           className="bg-my-red-dark"
           compact={compact}
           onPress={() => onDelete()}
-        />
-      )}
-      {onBack && (
-        <ActionBtn
-          label="BACK"
-          icon="BACK"
-          color="white"
-          fill="white"
-          strokeWidth={2}
-          className="bg-my-black-light items-center justify-center"
-          compact={compact}
-          onPress={onBack}
         />
       )}
     </>

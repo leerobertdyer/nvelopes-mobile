@@ -1,23 +1,11 @@
 import { useEffect, useState } from "react";
-import {
-  calculateCurrentIntervalStart,
-  getDaysToNextPayDate,
-  getIntervalDateRange,
-  getNumberOfDaysFromInterval,
-} from "../../util/util";
-import { differenceInCalendarDays, startOfDay } from "date-fns";
+import { getDaysToNextPayDate } from "../../util/util";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { Pressable, View } from "react-native";
 import { MyText } from "../MyText";
 import EditSpendingBudget from "../Forms/EditSpendingBudget";
 import MyIcon from "../MyIcon";
-export default function Header({
-  handleAddCash,
-  handleSpendCash,
-}: {
-  handleSpendCash: () => void;
-  handleAddCash: () => void;
-}) {
+export default function Header({ handleAddCash, handleSpendCash }: { handleSpendCash: () => void; handleAddCash: () => void }) {
   const { totalSpendingBudget, payPeriodInterval, payDate } = useDatabase();
   const [daysTillReset, setDaysTillReset] = useState(0);
   const [showEditSpendingBudget, setShowEditSpendingBudget] = useState(false);

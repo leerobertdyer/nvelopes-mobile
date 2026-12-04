@@ -70,10 +70,10 @@ export default function PaymentMap({
         <Pressable
           onPress={() => toggleExpanded(p)}
           className={`flex-row items-center w-full px-3 py-3 border-t border-my-black-dark/15 ${
-            isPaid ? "bg-my-green-light/10" : "bg-white"
+            isPaid ? "bg-my-green-light/30" : "bg-my-white-base"
           } ${isExpanded ? "bg-my-white-dark/40" : ""}`}
         >
-          <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-my-white-light border-2 border-my-black-dark/30 overflow-hidden">
+          <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-my-white-light overflow-hidden">
             <View className="h-2 bg-my-red-base" />
             <View className="flex-1 items-center justify-center">
               <MyText className="text-sm font-bold text-my-black-dark">{format(p.dueDate.toDate(), "do")}</MyText>
@@ -158,7 +158,7 @@ export default function PaymentMap({
         </Pressable>
         <View className="w-[1px] h-full bg-black"></View>
       </View>
-      <ScrollView className="">
+      <ScrollView className="max-h-[32.5rem]">
         <View className="h-fit w-full mb-8">
           {view === "CURRENT" && (
             <View className="p-4 w-full">
