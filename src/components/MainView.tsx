@@ -26,7 +26,7 @@ import AddIncomeForm from "./Forms/AddIncomeForm";
 import { useDatabase } from "../context/DatabaseContext/useDatabase";
 import { useAuth } from "../context/AuthContext/useAuth";
 import { useBudget } from "../context/BudgetContext/useBudget";
-import { Pressable, ScrollView, View } from "react-native";
+import { InteractionManager, Pressable, ScrollView, View } from "react-native";
 import ConfirmOverlay from "./ConfirmOverlay";
 import CongratsPaidOffModal from "./Payments/CongratsPaidOffModal";
 import ExtraPaymentModal from "./Payments/ExtraPaymentModal";
@@ -99,12 +99,19 @@ export default function MainView() {
   useEffect(() => {
     onboardingAutoShownRef.current = false;
     setShowOnboarding(false);
-  }, [user?.uid]);
+  }, [user?.uid, activeBudgetId]);
 
   useEffect(() => {
-    if (!isNewUser || !activeBudgetId || onboardingAutoShownRef.current) return;
+    if (!isNewUser) {
+      setShowOnboarding(false);
+      return;
+    }
+    if (!activeBudgetId || onboardingAutoShownRef.current) return;
     onboardingAutoShownRef.current = true;
-    setShowOnboarding(true);
+    const task = InteractionManager.runAfterInteractions(() => {
+      setShowOnboarding(true);
+    });
+    return () => task.cancel();
   }, [isNewUser, activeBudgetId]);
 
   async function handleOnboardingDismiss() {

@@ -91,10 +91,6 @@ export default function Home() {
     );
   }
 
-  if (user && hasBudgets && activeBudgetId && isLoadingDb) {
-    return <Loading text="Welcome to Nvelopes..." />;
-  }
-
   // No document exists = new user. Show first-time setup only when we've determined that:
   // - we have a budget but its data doc doesn't exist (documentExists === false), or
   // - we've finished loading and the user has no budgets (documentExists === null, !hasBudgets).
@@ -107,6 +103,10 @@ export default function Home() {
         <FirstTimeSetup />
       </View>
     );
+  }
+
+  if (user && activeBudgetId && (isLoadingDb || documentExists !== true)) {
+    return <Loading text="Welcome to Nvelopes..." />;
   }
 
   return (

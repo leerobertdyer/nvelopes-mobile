@@ -17,8 +17,8 @@ const { Timestamp } = firebase;
 
 export default function FirstTimeSetup() {
   const { user } = useAuth();
-  const { setActiveBudgetId, refetchBudgets } = useBudget();
-  const { setPayDate, setPayPeriodInterval, setDocumentExists } = useDatabase();
+  const { noteBudgetCreated, refetchBudgets } = useBudget();
+  const { setPayDate, setPayPeriodInterval, setDocumentExists, setIsNewUser } = useDatabase();
 
   const [interval, setInterval] = useState<PayPeriodInterval>(MONTHLY);
   const [payAnchor, setPayAnchor] = useState<Date>(() => monthlyAnchorFromDayOfMonth(1));
@@ -34,15 +34,19 @@ export default function FirstTimeSetup() {
       setIsSubmitting(false);
       return;
     }
-    await setActiveBudgetId(budgetId);
+    noteBudgetCreated(budgetId, "Sample budget");
     const monthStart = new Date();
     monthStart.setDate(1);
     monthStart.setHours(0, 0, 0, 0);
     setPayDate(Timestamp.fromDate(monthStart));
     setPayPeriodInterval(MONTHLY);
     setDocumentExists(true);
-    await refetchBudgets();
+    void refetchBudgets();
     setIsSubmitting(false);
+  }
+
+  function defaultBudgetName() {
+    return user?.email ? `${user.email}'s Budget` : "My Budget";
   }
 
   async function handleSubmit() {
@@ -67,11 +71,12 @@ export default function FirstTimeSetup() {
       setIsSubmitting(false);
       return;
     }
-    await setActiveBudgetId(budgetId);
+    noteBudgetCreated(budgetId, defaultBudgetName());
     setPayDate(Timestamp.fromDate(payAnchor));
     setPayPeriodInterval(interval);
     setDocumentExists(true);
-    await refetchBudgets();
+    setIsNewUser(true);
+    void refetchBudgets();
     setIsSubmitting(false);
   }
 

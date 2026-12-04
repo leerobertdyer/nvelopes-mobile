@@ -20,5 +20,9 @@ export default function Loading({ text, asModal = true }: { text: string; asModa
 
   if (!asModal) return content;
 
-  return <Modal>{content}</Modal>;
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent>
+      {content}
+    </Modal>
+  );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthContext/useAuth";
 import { BudgetContext } from "./BudgetContext";
 import { createFirstBudget } from "../../firebase/budgets";
@@ -15,7 +15,12 @@ export default function BudgetProvider({ children }: { children: React.ReactNode
   const { user } = useAuth();
   const [budgets, setBudgets] = useState<BudgetMeta[]>([]);
   const [activeBudgetId, setActiveBudgetIdState] = useState<string | null>(null);
+  const activeBudgetIdRef = useRef<string | null>(null);
   const [isLoadingBudgets, setIsLoadingBudgets] = useState(true);
+
+  useEffect(() => {
+    activeBudgetIdRef.current = activeBudgetId;
+  }, [activeBudgetId]);
 
   const loadBudgets = useCallback(async (): Promise<BudgetMeta[]> => {
     if (!user) {
@@ -52,8 +57,12 @@ export default function BudgetProvider({ children }: { children: React.ReactNode
           await AsyncStorage.setItem(ACTIVE_BUDGET_KEY, nextActive);
         }
       } else {
-        setActiveBudgetIdState(null);
-        await AsyncStorage.removeItem(ACTIVE_BUDGET_KEY);
+        // Firestore can lag right after createFirstBudget; keep the active id we just set.
+        const keepActive = activeBudgetIdRef.current;
+        if (!keepActive) {
+          setActiveBudgetIdState(null);
+          await AsyncStorage.removeItem(ACTIVE_BUDGET_KEY);
+        }
       }
       return budgets;
     } catch (e) {
@@ -93,18 +102,39 @@ export default function BudgetProvider({ children }: { children: React.ReactNode
   }, [loadBudgets]);
 
   const setActiveBudgetId = useCallback(async (id: string | null) => {
+    activeBudgetIdRef.current = id;
     setActiveBudgetIdState(id);
     if (id) await AsyncStorage.setItem(ACTIVE_BUDGET_KEY, id);
     else await AsyncStorage.removeItem(ACTIVE_BUDGET_KEY);
   }, []);
+
+  /** After local budget creation, keep list + active id in sync before Firestore query catches up. */
+  const noteBudgetCreated = useCallback(
+    (budgetId: string, name: string) => {
+      const ownerId = user?.uid ?? "";
+      const stub: BudgetMeta = {
+        id: budgetId,
+        name,
+        ownerId,
+        memberIds: ownerId ? [ownerId] : [],
+        createdAt: "",
+        payPeriodInterval: "MONTHLY",
+        payDate: firestore.Timestamp.now(),
+      };
+      setBudgets((prev) => (prev.some((b) => b.id === budgetId) ? prev : [...prev, stub]));
+      void setActiveBudgetId(budgetId);
+    },
+    [user?.uid, setActiveBudgetId],
+  );
 
   const value = {
     budgets,
     activeBudgetId,
     setActiveBudgetId,
     isLoadingBudgets,
-    hasBudgets: budgets.length > 0,
+    hasBudgets: budgets.length > 0 || activeBudgetId != null,
     refetchBudgets: () => loadBudgets().then(() => {}),
+    noteBudgetCreated,
     handleRemovedFromBudget,
   };
 
