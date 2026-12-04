@@ -534,7 +534,7 @@ export default function MainView() {
         <DraxProvider>
           <ScrollView
             className="w-full flex-1 min-h-0"
-            contentContainerClassName="grow items-center pb-3"
+            contentContainerClassName="grow items-center pb-6"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
           >
@@ -576,7 +576,7 @@ export default function MainView() {
             ) : content === "DEBT" ? (
               <Debt />
             ) : content === "TRANSACTIONS" ? (
-              <View className="p-4 w-full">
+              <View className="px-4 pt-4 pb-2 w-full">
                 {isLoadingTransactions ? (
                   <MyText className="text-center text-my-black-light text-sm">Loading transactions…</MyText>
                 ) : (
@@ -591,7 +591,7 @@ export default function MainView() {
           </ScrollView>
         </DraxProvider>
         {content === "BILLS" && (
-          <View className="w-full items-center pt-3 pb-2 px-4 border-t-2 border-my-black-dark/15 bg-my-white-light">
+          <View className="w-full items-center pt-3 pb-1 px-4 border-t-2 border-my-black-dark/15 bg-my-white-light">
             <Btn
               color="red"
               text="New Bill"

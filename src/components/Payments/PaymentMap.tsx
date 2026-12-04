@@ -166,14 +166,10 @@ export default function PaymentMap({
                 ${getEffectivePaymentAmount(p).toFixed(2)}
               </MyText>
             )}
-            {p.total != null && (
-              <MyText className="text-[10px] text-my-black-light">{`of $${Math.ceil(p.total)} left`}</MyText>
-            )}
+            {p.total != null && <MyText className="text-[10px] text-my-black-light">{`of $${Math.ceil(p.total)} left`}</MyText>}
           </View>
 
-          <View
-            className={`rounded px-1.5 py-0.5 mr-1 ${isPaid ? "bg-my-green-dark/25" : "bg-my-red-dark/15"}`}
-          >
+          <View className={`rounded px-1.5 py-0.5 mr-1 ${isPaid ? "bg-my-green-dark/25" : "bg-my-red-dark/15"}`}>
             <MyText className={`text-[9px] font-bold uppercase ${isPaid ? "text-my-green-dark" : "text-my-red-dark"}`}>
               {isPaid ? "Paid" : "Due"}
             </MyText>
@@ -218,9 +214,7 @@ export default function PaymentMap({
     <View className="h-fit w-full mb-2">
       <View className="w-full flex-row items-center border-y-2 bg-my-white-base">
         <Pressable className="w-1/2" onPress={() => setView("CURRENT")}>
-          <MyText className={`text-center px-4 py-2 w-full ${view === "CURRENT" && "bg-my-white-dark"}`}>
-            This Period
-          </MyText>
+          <MyText className={`text-center px-4 py-2 w-full ${view === "CURRENT" && "bg-my-white-dark"}`}>This Period</MyText>
         </Pressable>
         <View className="w-[1px] h-full bg-black" />
         <Pressable className="w-1/2" onPress={() => setView("ALL")}>
@@ -248,16 +242,12 @@ export default function PaymentMap({
 
         {view === "ALL" && (
           <View className="p-4 w-full">
-            <BillSection
-              title={`Monthly (${monthlyBills.length})`}
-              summary={monthlySubtotal}
-              defaultOpen
-            >
-              {renderSectionList(monthlyBills, "No recurring monthly bills or active debts.", "all")}
-            </BillSection>
-
             <BillSection title={`Upcoming one-time (${upcomingOneTime.length})`} summary={oneTimeSubtotal}>
               {renderSectionList(upcomingOneTime, "No upcoming one-time payments.", "all")}
+            </BillSection>
+            
+            <BillSection title={`Monthly (${monthlyBills.length})`} summary={monthlySubtotal} defaultOpen>
+              {renderSectionList(monthlyBills, "No recurring monthly bills or active debts.", "all")}
             </BillSection>
 
             <BillSection title={`Yearly (${yearlyBills.length})`} summary={yearlySubtotal}>
