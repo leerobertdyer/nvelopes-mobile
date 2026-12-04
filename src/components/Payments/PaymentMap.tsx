@@ -244,17 +244,15 @@ export default function PaymentMap({
           <Entypo name={isExpanded ? "chevron-up" : "chevron-down"} size={18} color="#3d3d3d" />
         </Pressable>
         {isExpanded && (
-          <View className="w-full border-b-2 border-my-black-dark/15">
-            <ActionButtonBar
-              variant="toolbar"
-              isPaid={showToolbarPayToggle ? isPaid : undefined}
-              onTogglePaid={showToolbarPayToggle ? () => handleUpdatePaid(paymentForToggle) : undefined}
-              onEdit={() => handleEditBill(p)}
-              onDelete={() => handleDeleteBill(p)}
-              onExtra={storedDebt && (storedDebt.total ?? 0) > 0 ? () => handleExtraPayment(storedDebt) : undefined}
-            />
-            {showMarkPaidDatesBtn && (
-              <View className="px-3 pb-3 pt-1 w-full">
+          <ActionButtonBar
+            variant="toolbar"
+            isPaid={showToolbarPayToggle ? isPaid : undefined}
+            onTogglePaid={showToolbarPayToggle ? () => handleUpdatePaid(paymentForToggle) : undefined}
+            onEdit={() => handleEditBill(p)}
+            onDelete={() => handleDeleteBill(p)}
+            onExtra={storedDebt && (storedDebt.total ?? 0) > 0 ? () => handleExtraPayment(storedDebt) : undefined}
+            toolbarFooter={
+              showMarkPaidDatesBtn ? (
                 <Btn
                   color="green"
                   text="Mark paid dates"
@@ -262,9 +260,9 @@ export default function PaymentMap({
                   h="h-[2.5rem]"
                   onPress={() => setPayAheadPayment(storedPayment!)}
                 />
-              </View>
-            )}
-          </View>
+              ) : undefined
+            }
+          />
         )}
       </View>
     );

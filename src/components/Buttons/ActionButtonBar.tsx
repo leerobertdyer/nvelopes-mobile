@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import MyIcon, { MyIconType } from "../MyIcon";
 import { MyText } from "../MyText";
@@ -59,6 +60,8 @@ export interface ActionButtonBarProps {
   onDelete?: () => void;
   onClear?: () => void;
   onBack?: () => void;
+  /** Rendered below toolbar icons, same background (e.g. slim secondary action). */
+  toolbarFooter?: ReactNode;
 }
 
 export default function ActionButtonBar({
@@ -75,6 +78,7 @@ export default function ActionButtonBar({
   onDelete,
   onClear,
   onBack,
+  toolbarFooter,
 }: ActionButtonBarProps) {
   const compact = variant === "toolbar";
 
@@ -188,8 +192,9 @@ export default function ActionButtonBar({
 
   if (variant === "toolbar") {
     return (
-      <View className="w-full bg-my-white-base border-b-2 border-my-black-dark px-2 py-2">
+      <View className="w-full bg-my-white-base border-b-2 border-my-black-dark px-2 pt-2 pb-2">
         <View className="flex-row justify-center gap-2 flex-wrap">{buttons}</View>
+        {toolbarFooter ? <View className="w-full pt-2">{toolbarFooter}</View> : null}
       </View>
     );
   }
