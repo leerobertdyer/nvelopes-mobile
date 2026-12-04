@@ -17,7 +17,7 @@ export default function DateDropdownPicker({
   value,
   onChange,
   label,
-  yearWindow = { past: 5, future: 2 },
+  yearWindow = { past: 15, future: 1 },
   className = "",
 }: DateDropdownPickerProps) {
   const month = value.getMonth();
@@ -26,16 +26,19 @@ export default function DateDropdownPicker({
 
   const years = useMemo(() => {
     const now = new Date().getFullYear();
-    const out: number[] = [];
-    for (let y = now - yearWindow.past; y <= now + yearWindow.future; y++) out.push(y);
-    return out;
-  }, [yearWindow.past, yearWindow.future]);
+    const min = now - yearWindow.past;
+    const max = now + yearWindow.future;
+    const set = new Set<number>();
+    for (let y = min; y <= max; y++) set.add(y);
+    if (!Number.isNaN(year)) set.add(year);
+    return Array.from(set).sort((a, b) => a - b);
+  }, [yearWindow.past, yearWindow.future, year]);
 
   const months = useMemo(
     () =>
       Array.from({ length: 12 }, (_, i) => ({
         index: i,
-        label: new Date(2000, i, 1).toLocaleString(undefined, { month: "long" }),
+        label: new Date(2000, i, 1).toLocaleString(undefined, { month: "short" }),
       })),
     [],
   );
@@ -43,6 +46,7 @@ export default function DateDropdownPicker({
   const daysInMonth = useMemo(() => new Date(year, month + 1, 0).getDate(), [year, month]);
 
   const days = useMemo(() => Array.from({ length: daysInMonth }, (_, i) => i + 1), [daysInMonth]);
+  const safeDay = Math.min(day, daysInMonth);
 
   function emit(nextYear: number, nextMonth: number, nextDay: number) {
     onChange(dateWithDayOfMonth(nextYear, nextMonth, nextDay));
@@ -70,14 +74,22 @@ export default function DateDropdownPicker({
           </Picker>
         </View>
         <View className="flex-1">
-          <Picker style={pickerStyle} selectedValue={day} onValueChange={(d) => emit(year, month, Number(d))}>
+          <Picker
+            style={pickerStyle}
+            selectedValue={safeDay}
+            onValueChange={(d) => emit(year, month, Number(d))}
+          >
             {days.map((d) => (
               <Picker.Item key={d} label={String(d)} value={d} />
             ))}
           </Picker>
         </View>
-        <View className="flex-1">
-          <Picker style={pickerStyle} selectedValue={year} onValueChange={(y) => emit(Number(y), month, day)}>
+        <View className="flex-[1.2]">
+          <Picker
+            style={pickerStyle}
+            selectedValue={years.includes(year) ? year : years[years.length - 1]}
+            onValueChange={(y) => emit(Number(y), month, safeDay)}
+          >
             {years.map((y) => (
               <Picker.Item key={y} label={String(y)} value={y} />
             ))}
