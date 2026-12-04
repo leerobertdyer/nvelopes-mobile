@@ -45,6 +45,8 @@ import { SettingsContent } from "../screens/Settings";
 import type { SettingsTab } from "./SettingsTabBar";
 import SpendCashForm from "./Forms/SpendCashForm";
 import Spacer from "./Spacer";
+import Transactions from "./Transactions/Transactions";
+import { useTransactions } from "../context/TransactionContext/useTransactions";
 
 export default function MainView() {
   const { user } = useAuth();
@@ -62,6 +64,7 @@ export default function MainView() {
     payments,
     setPayments,
   } = useDatabase();
+  const { transactions, isLoadingTransactions } = useTransactions();
 
   const [paymentToEdit, setPaymentToEdit] = useState<Payment | null>(null);
   const [showPaymentInputs, setShowPaymentInputs] = useState(false);
@@ -572,6 +575,14 @@ export default function MainView() {
               />
             ) : content === "DEBT" ? (
               <Debt />
+            ) : content === "TRANSACTIONS" ? (
+              <View className="p-4 w-full">
+                {isLoadingTransactions ? (
+                  <MyText className="text-center text-my-black-light text-sm">Loading transactions…</MyText>
+                ) : (
+                  <Transactions transactions={transactions} embedded />
+                )}
+              </View>
             ) : (
               content === "SETTINGS" && (
                 <SettingsContent settingsTab={settingsTab} onSettingsTabChange={setSettingsTab} />

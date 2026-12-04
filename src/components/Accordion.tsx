@@ -39,9 +39,9 @@ export function Accordion({ title, children, defaultOpen = false, className, con
         <Entypo name={open ? "chevron-up" : "chevron-down"} size={20} color="black" className="px-2" />
       </Pressable>
 
-      <Animated.View className="" style={bodyStyle}>
+      <Animated.View className="overflow-hidden w-full" style={bodyStyle}>
         <View
-          className={`absolute left-0 right-0 ${contentClassName ?? ""}`}
+          className={`absolute left-0 right-0 top-0 ${contentClassName ?? ""}`}
           onLayout={(e) => {
             contentHeight.value = e.nativeEvent.layout.height;
           }}

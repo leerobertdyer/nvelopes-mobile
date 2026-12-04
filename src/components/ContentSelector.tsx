@@ -15,7 +15,8 @@ export default function ContentSelector({
     content === "NVELOPES" ||
     content === "BILLS" ||
     content === "DEBT" ||
-    content === "SETTINGS";
+    content === "SETTINGS" ||
+    content === "TRANSACTIONS";
 
   return (
     <>
@@ -45,10 +46,9 @@ export default function ContentSelector({
           </View>
           <View className="w-[90%] m-auto h-[1px] bg-black" />
 
-          <View className="flex-row justify-around bg-my-white-base h-[3rem] m-auto w-[90%] rounded-b-xl">
+          <View className="flex-row justify-around bg-my-white-base h-[3rem] m-auto w-[90%]">
             <Pressable
-              className={`justify-center px-2 w-[50%] rounded-bl-xl
-              ${content === "DEBT" && "bg-my-white-dark"}`}
+              className={`justify-center px-2 w-[50%] ${content === "DEBT" && "bg-my-white-dark"}`}
               onPress={() => setContent("DEBT")}
             >
               <MyText numberOfLines={1} className="text-center">
@@ -57,8 +57,7 @@ export default function ContentSelector({
             </Pressable>
             <View className="h-full w-[1px] bg-black" />
             <Pressable
-              className={`justify-center px-2 w-[50%] rounded-br-xl
-              ${content === "SETTINGS" && "bg-my-white-dark"}`}
+              className={`justify-center px-2 w-[50%] ${content === "SETTINGS" && "bg-my-white-dark"}`}
               onPress={() => setContent("SETTINGS")}
             >
               <MyText numberOfLines={1} className="text-center">
@@ -66,6 +65,17 @@ export default function ContentSelector({
               </MyText>
             </Pressable>
           </View>
+          <View className="w-[90%] m-auto h-[1px] bg-black" />
+          <Pressable
+            className={`justify-center h-[3rem] m-auto w-[90%] rounded-b-xl ${
+              content === "TRANSACTIONS" ? "bg-my-white-dark" : "bg-my-white-base"
+            }`}
+            onPress={() => setContent("TRANSACTIONS")}
+          >
+            <MyText numberOfLines={1} className="text-center font-semibold">
+              Transactions
+            </MyText>
+          </Pressable>
         </>
       ) : (
         <View

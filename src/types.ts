@@ -8,7 +8,7 @@ export interface Nvelope {
   spent: number;
   order?: number;
 }
-export type ViewContent = "NVELOPES" | "BILLS" | "ACCOUNT" | "BUDGET" | "DEBT" | "SETTINGS";
+export type ViewContent = "NVELOPES" | "BILLS" | "ACCOUNT" | "BUDGET" | "DEBT" | "SETTINGS" | "TRANSACTIONS";
 
 export type NvelopesTransactionType =
   | "DELETE"
