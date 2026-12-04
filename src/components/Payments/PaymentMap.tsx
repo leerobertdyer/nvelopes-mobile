@@ -167,7 +167,7 @@ export default function PaymentMap({
                 ${getEffectivePaymentAmount(p).toFixed(2)}
               </MyText>
             )}
-            {p.total != null && <MyText className="text-[10px] text-my-black-light">{`of $${Math.ceil(p.total)} left`}</MyText>}
+            {p.total != null && <MyText className="text-[10px] text-my-black-light">{`$${Math.ceil(p.total)} remaining`}</MyText>}
           </View>
 
           <View className={`rounded px-1.5 py-0.5 mr-1 ${isPaid ? "bg-my-green-dark/25" : "bg-my-red-dark/15"}`}>
