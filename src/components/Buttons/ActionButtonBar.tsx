@@ -92,7 +92,7 @@ export default function ActionButtonBar({
       )}
       {onTogglePaid && (
         <ActionBtn
-          label={isPaid ? "PAID" : "UNPAID"}
+          label={isPaid ? "UNPAY" : "PAY"}
           icon={isPaid ? "PAID" : "UNPAID"}
           className={isPaid ? "bg-my-green-dark" : "bg-my-black-dark/70"}
           fill={isPaid ? "green" : "white"}
