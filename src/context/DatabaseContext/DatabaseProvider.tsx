@@ -11,6 +11,7 @@ import { useBudget } from "../BudgetContext/useBudget";
 import { roundDollars } from "../../util/bankStyleMoney";
 import auth from "@react-native-firebase/auth";
 import firestore from "@react-native-firebase/firestore";
+import { isFirestorePermissionDenied } from "../../firebase/firestoreErrors";
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 
 type Timestamp = FirebaseFirestoreTypes.Timestamp;
@@ -139,24 +140,18 @@ export default function DatabaseProvider({
         }
       },
       (error) => {
-        console.error("❌ Firebase listener error:", error);
-        const isPermissionDenied =
-          (error as { code?: string }).code === "permission-denied" ||
-          (error as { code?: string }).code === "permission_denied" ||
-          /permission|insufficient/i.test(String(error?.message ?? ""));
+        const isPermissionDenied = isFirestorePermissionDenied(error);
         if (isPermissionDenied && handleRemovedFromBudget && auth().currentUser) {
           setDbError(null);
           setIsNewUser(false);
           setDocumentExists(true);
           handleRemovedFromBudget();
-        } else if (isPermissionDenied && !auth().currentUser) {
+        } else if (isPermissionDenied) {
           setDbError(null);
           clearBudgetDataState();
-          setIsLoadingDb(false);
         } else {
-          setDbError(
-            `Database error: ${error.message}. Please try again.`,
-          );
+          console.error("❌ Firebase listener error:", error);
+          setDbError(`Database error: ${error.message}. Please try again.`);
         }
         setIsLoadingDb(false);
       },

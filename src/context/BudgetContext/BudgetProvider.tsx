@@ -7,6 +7,7 @@ import auth from "@react-native-firebase/auth";
 import firestore from "@react-native-firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BudgetMeta } from "../../types";
+import { isFirestorePermissionDenied } from "../../firebase/firestoreErrors";
 
 const ACTIVE_BUDGET_KEY = "nvelope_activeBudgetId";
 
@@ -56,10 +57,7 @@ export default function BudgetProvider({ children }: { children: React.ReactNode
       }
       return budgets;
     } catch (e) {
-      const isPermissionDenied =
-        (e as { code?: string }).code === "firestore/permission-denied" ||
-        (e as { code?: string }).code === "permission-denied" ||
-        /permission/i.test(String((e as Error)?.message ?? ""));
+      const isPermissionDenied = isFirestorePermissionDenied(e);
       const signedOut = !auth().currentUser;
 
       setBudgets([]);

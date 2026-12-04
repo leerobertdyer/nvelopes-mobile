@@ -104,7 +104,11 @@ export default function Home() {
     documentExists === false ||
     (documentExists === null && !hasBudgets && !isLoadingBudgets);
   if (isNewUser) {
-    return <FirstTimeSetup />;
+    return (
+      <View className="flex-1 w-full">
+        <FirstTimeSetup />
+      </View>
+    );
   }
 
   // Only show MainView once we've received the budget doc snapshot (payDate is set or explicitly null).

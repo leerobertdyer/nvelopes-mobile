@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import CreateLoginWithEmail from "../components/Forms/CreateLoginWithEmail";
 import { useAuth } from "../context/AuthContext/useAuth";
+import { useBudget } from "../context/BudgetContext/useBudget";
 import { sendPasswordResetEmailToUser } from "../firebase/emailAndPassword";
 import { deleteAccount } from "../firebase/deleteAccount";
 import { Pressable, ScrollView, View, Linking } from "react-native";
@@ -33,6 +34,7 @@ export function SettingsContent({
   defaultTab = "ACCOUNT",
 }: SettingsContentProps = {}) {
   const { user } = useAuth();
+  const { setActiveBudgetId } = useBudget();
   const [internalTab, setInternalTab] = useState<SettingsTab>(defaultTab);
   const tab = controlledTab ?? internalTab;
   const setTab = onSettingsTabChange ?? setInternalTab;
@@ -69,6 +71,7 @@ export function SettingsContent({
     if (isDeletingAccount) return;
     setIsDeletingAccount(true);
     try {
+      await setActiveBudgetId(null);
       const result = await deleteAccount(password ? { password } : undefined);
       if (result.success) {
         setShowDeleteAccountConfirm(false);

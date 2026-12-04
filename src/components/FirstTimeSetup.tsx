@@ -79,37 +79,54 @@ export default function FirstTimeSetup() {
   }
 
   return (
-    <ScrollView
-      className="flex-1 w-full bg-my-white-light"
-      contentContainerClassName="items-center p-6 pb-10"
-      keyboardShouldPersistTaps="handled"
-    >
-      <View className="w-full max-w-md rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
-        <View className="bg-my-green-dark px-4 py-5">
-          <MyText className="text-center text-lg font-bold text-my-white-light">Set up your budget</MyText>
-          <MyText className="text-center text-sm text-my-white-light/90 mt-1">
-            Same options you’ll see later in Settings → Budget.
-          </MyText>
+    <View className="flex-1 w-full bg-my-white-light">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="items-center p-6 pb-4 flex-grow"
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="w-full max-w-md rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
+          <View className="bg-my-green-dark px-4 py-4">
+            <MyText className="text-center text-lg font-bold text-my-white-light">Set up your budget</MyText>
+            <MyText className="text-center text-sm text-my-white-light/90 mt-1">
+              Same options you’ll see later in Settings → Budget. Or load a sample budget to explore.
+            </MyText>
+          </View>
+          <View className="p-4 bg-my-white-light">
+            <PayPeriodSetupSection
+              theme="light"
+              interval={interval}
+              onIntervalChange={setInterval}
+              payDate={payAnchor}
+              onPayDateChange={setPayAnchor}
+            />
+          </View>
         </View>
-        <View className="p-4 bg-my-white-light">
-          <PayPeriodSetupSection
-            theme="light"
-            interval={interval}
-            onIntervalChange={setInterval}
-            payDate={payAnchor}
-            onPayDateChange={setPayAnchor}
-          />
+      </ScrollView>
+      <View className="w-full items-center px-6 pb-6 pt-3 border-t-2 border-my-black-dark/15 bg-my-white-light">
+        <View className="flex-row gap-3 w-full max-w-md">
+          <View className="flex-1">
+            <Btn
+              color="green"
+              w="w-full"
+              h="h-[3.25rem]"
+              text={isSubmitting ? "Setting up…" : "Continue"}
+              onPress={handleSubmit}
+              disabled={isSubmitting}
+            />
+          </View>
+          <View className="flex-1">
+            <Btn
+              color="red"
+              w="w-full"
+              h="h-[3.25rem]"
+              text="Sample budget"
+              onPress={handleSkip}
+              disabled={isSubmitting}
+            />
+          </View>
         </View>
       </View>
-      <View className="gap-3 pt-6 w-full max-w-md">
-        <Btn
-          color="green"
-          text={isSubmitting ? "Setting up…" : "Continue"}
-          onPress={handleSubmit}
-          disabled={isSubmitting}
-        />
-        <Btn color="red" text="Skip setup — load sample budget" onPress={handleSkip} disabled={isSubmitting} />
-      </View>
-    </ScrollView>
+    </View>
   );
 }

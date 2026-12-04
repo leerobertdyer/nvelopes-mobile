@@ -4,6 +4,7 @@ import { useBudget } from "../BudgetContext/useBudget";
 import { TransactionContext } from "./TransactionContext";
 import firestore from "@react-native-firebase/firestore";
 import { NvelopesTransaction } from "../../types";
+import { isFirestorePermissionDenied } from "../../firebase/firestoreErrors";
 
 export default function TransactionProvider({
   children,
@@ -36,7 +37,11 @@ export default function TransactionProvider({
         setIsLoadingTransactions(false);
       },
       (error) => {
-        console.error("❌ Transactions listener error:", error);
+        if (isFirestorePermissionDenied(error)) {
+          setTransactions([]);
+        } else {
+          console.error("❌ Transactions listener error:", error);
+        }
         setIsLoadingTransactions(false);
       },
     );
