@@ -3,7 +3,7 @@ import type { Interval } from "../../types";
 import { View } from "react-native";
 import { MyText } from "../MyText";
 import { Picker } from "@react-native-picker/picker";
-import PayPeriodIntervalChips from "./PayPeriodIntervalChips";
+import PayPeriodIntervalTabs from "./PayPeriodIntervalTabs";
 import type { PayPeriodInterval } from "../../constants";
 
 interface IntervalSelectorProps {
@@ -28,7 +28,7 @@ export default function IntervalSelector({
     return (
       <View className={`w-full items-center ${className}`}>
         {label ? <MyText className="text-my-white-dark text-center w-full mb-2">{label}</MyText> : null}
-        <PayPeriodIntervalChips value={chipValue} onChange={onChange} />
+        <PayPeriodIntervalTabs value={chipValue} onChange={onChange} />
       </View>
     );
   }

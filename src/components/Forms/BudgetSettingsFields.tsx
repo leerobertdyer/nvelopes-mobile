@@ -11,10 +11,9 @@ import Toast from "react-native-toast-message";
 import { editPayDate, editPayPeriodInterval } from "../../firebase/editData";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import firestore from "@react-native-firebase/firestore";
-import PayPeriodIntervalChips from "./PayPeriodIntervalChips";
-import PayDateAnchorEditor from "./PayDateAnchorEditor";
+import PayPeriodSetupSection from "./PayPeriodSetupSection";
 import type { PayPeriodInterval } from "../../constants";
-import { PAY_PERIOD_INTERVALS } from "../../constants";
+import { MONTHLY } from "../../constants";
 
 export interface BudgetSettingsFieldsProps {
   mode: "create" | "edit";
@@ -22,12 +21,7 @@ export interface BudgetSettingsFieldsProps {
   onIntervalChange: (interval: Interval) => void;
   payDate: Date | null;
   onPayDateChange: (date: Date) => void;
-  intervalLabel?: string;
   budgetMeta: BudgetMeta | null;
-}
-
-function isPayPeriodInterval(i: Interval | null): i is PayPeriodInterval {
-  return i != null && (PAY_PERIOD_INTERVALS as readonly string[]).includes(i);
 }
 
 export default function BudgetSettingsFields({
@@ -36,7 +30,6 @@ export default function BudgetSettingsFields({
   onIntervalChange,
   payDate,
   onPayDateChange,
-  intervalLabel,
   budgetMeta,
 }: BudgetSettingsFieldsProps) {
   const { activeBudgetId, refetchBudgets } = useBudget();
@@ -69,7 +62,7 @@ export default function BudgetSettingsFields({
     }
   }
 
-  async function handleIntervalChip(i: PayPeriodInterval) {
+  async function handleIntervalChange(i: PayPeriodInterval) {
     onIntervalChange(i);
     if (mode === "create") return;
     if (!user || !activeBudgetId) return;
@@ -95,15 +88,14 @@ export default function BudgetSettingsFields({
       await editPayDate(date, activeBudgetId);
       setPayDate(firestore.Timestamp.fromDate(date));
       await refetchBudgets();
-      Toast.show({ type: "success", text1: "Payday anchor updated" });
+      const label = intervalValue === MONTHLY ? "Budget month start updated" : "Payday updated";
+      Toast.show({ type: "success", text1: label });
     } catch {
-      Toast.show({ type: "error", text1: "Failed to update payday" });
+      Toast.show({ type: "error", text1: "Failed to save date" });
     } finally {
       setSavingPayDate(false);
     }
   }
-
-  const chipInterval = isPayPeriodInterval(intervalValue) ? intervalValue : null;
 
   return (
     <View className="w-full gap-4">
@@ -133,26 +125,15 @@ export default function BudgetSettingsFields({
         </View>
       )}
 
-      <View className="gap-2">
-        <MyText className="text-my-black-light text-xs">{intervalLabel ?? "Pay period"}</MyText>
-        <PayPeriodIntervalChips
-          value={chipInterval}
-          onChange={handleIntervalChip}
-          disabled={savingInterval}
-        />
-      </View>
+      {savingPayDate && <MyText className="text-my-black-light text-xs italic">Saving…</MyText>}
 
-      <View className="gap-2">
-        <MyText className="text-my-black-light text-xs">Payday</MyText>
-        {savingPayDate && (
-          <MyText className="text-my-black-light text-xs italic">Saving…</MyText>
-        )}
-        <PayDateAnchorEditor
-          interval={chipInterval ?? intervalValue}
-          payDate={payDate}
-          onChange={handlePayDateChange}
-        />
-      </View>
+      <PayPeriodSetupSection
+        interval={intervalValue}
+        onIntervalChange={handleIntervalChange}
+        payDate={payDate}
+        onPayDateChange={handlePayDateChange}
+        intervalDisabled={savingInterval}
+      />
     </View>
   );
 }

@@ -72,7 +72,6 @@ export default function BudgetSettingsPanel() {
             onIntervalChange={(i) => setNewBudgetInterval(i)}
             payDate={newBudgetPayDate ?? null}
             onPayDateChange={setNewBudgetPayDate}
-            intervalLabel="Pay period interval"
           />
         </View>
         <View className="gap-2 py-4 px-[5%]">

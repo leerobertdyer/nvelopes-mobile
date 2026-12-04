@@ -40,7 +40,7 @@ import NvelopesContainer from "./Nvelopes/NvelopesContainer";
 import { DraxProvider } from "react-native-drax";
 import ContentSelector from "./ContentSelector";
 import Debt from "../screens/Debt";
-import Settings from "../screens/Settings";
+import { SettingsContent } from "../screens/Settings";
 import type { SettingsTab } from "./SettingsTabBar";
 import SpendCashForm from "./Forms/SpendCashForm";
 import Spacer from "./Spacer";
@@ -570,7 +570,7 @@ export default function MainView() {
               <Debt />
             ) : (
               content === "SETTINGS" && (
-                <Settings settingsTab={settingsTab} onSettingsTabChange={setSettingsTab} />
+                <SettingsContent settingsTab={settingsTab} onSettingsTabChange={setSettingsTab} />
               )
             )}
           </ScrollView>

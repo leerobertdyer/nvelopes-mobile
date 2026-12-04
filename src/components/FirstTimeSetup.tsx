@@ -2,8 +2,7 @@ import { useState } from "react";
 import { createFirstBudget, completeDemoWithDefaults } from "../firebase/budgets";
 import { createUserProfile, editPayDate, editPayPeriodInterval } from "../firebase/editData";
 import Header from "./Nav/Header";
-import PayPeriodIntervalChips from "./Forms/PayPeriodIntervalChips";
-import PayDateAnchorEditor from "./Forms/PayDateAnchorEditor";
+import PayPeriodSetupSection from "./Forms/PayPeriodSetupSection";
 import { useAuth } from "../context/AuthContext/useAuth";
 import { useDatabase } from "../context/DatabaseContext/useDatabase";
 import { useBudget } from "../context/BudgetContext/useBudget";
@@ -15,7 +14,7 @@ import type { PayPeriodInterval } from "../constants";
 import { MONTHLY } from "../constants";
 import Toast from "react-native-toast-message";
 import { navigationRef } from "../../App";
-import { buildAnchorDate, monthlyAnchorFromDayOfMonth } from "../util/payDateAnchor";
+import { monthlyAnchorFromDayOfMonth } from "../util/payDateAnchor";
 const { Timestamp } = firebase;
 
 export default function FirstTimeSetup() {
@@ -23,8 +22,8 @@ export default function FirstTimeSetup() {
   const { setActiveBudgetId, refetchBudgets } = useBudget();
   const { setPayDate, setPayPeriodInterval, setDocumentExists } = useDatabase();
 
-  const [interval, setInterval] = useState<PayPeriodInterval | null>(MONTHLY);
-  const [payAnchor, setPayAnchor] = useState<Date | null>(() => monthlyAnchorFromDayOfMonth(1));
+  const [interval, setInterval] = useState<PayPeriodInterval>(MONTHLY);
+  const [payAnchor, setPayAnchor] = useState<Date>(() => monthlyAnchorFromDayOfMonth(1));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSkip() {
@@ -37,8 +36,7 @@ export default function FirstTimeSetup() {
       setIsSubmitting(false);
       return;
     }
-    const now = new Date();
-    const defaultPayDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    const defaultPayDate = monthlyAnchorFromDayOfMonth(1);
     setPayDate(Timestamp.fromDate(defaultPayDate));
     setPayPeriodInterval(MONTHLY);
     setDocumentExists(true);
@@ -49,10 +47,7 @@ export default function FirstTimeSetup() {
 
   async function handleSubmit() {
     if (!user || !interval || !payAnchor) {
-      Toast.show({
-        type: "error",
-        text1: "Choose how often you’re paid and your usual payday.",
-      });
+      Toast.show({ type: "error", text1: "Choose your pay period and schedule." });
       return;
     }
     await createUserProfile(user);
@@ -83,34 +78,21 @@ export default function FirstTimeSetup() {
 
   return (
     <ScrollView className="h-full w-full bg-my-black-dark text-my-white-light" keyboardShouldPersistTaps="handled">
-      {user && (
-        <Header handleAddCash={() => {}} handleSpendCash={() => {}} showBudgetSettings={() => {}} />
-      )}
+      {user && <Header handleAddCash={() => {}} handleSpendCash={() => {}} showBudgetSettings={() => {}} />}
       <View className="items-center justify-center gap-5 p-6">
-        <MyText className="text-center text-lg text-white">How often do you get paid?</MyText>
-        <PayPeriodIntervalChips
-          value={interval}
-          onChange={(v) => {
-            setInterval(v);
-            const anchor = buildAnchorDate(v, {
-              dayOfWeek: payAnchor?.getDay() ?? new Date().getDay(),
-              biweeklyWeeksAgo: 0,
-              dayOfMonth: payAnchor?.getDate() ?? 1,
-            });
-            if (anchor) setPayAnchor(anchor);
-          }}
-        />
-
-        <MyText className="text-center text-lg text-white pt-2">When’s your usual payday?</MyText>
+        <MyText className="text-center text-lg text-white">Set up your budget</MyText>
+        <MyText className="text-center text-sm text-my-white-dark px-2">
+          Same options you’ll see later in Settings → Budget.
+        </MyText>
         <View className="w-full bg-my-white-dark/30 rounded-md p-4">
-          <PayDateAnchorEditor
+          <PayPeriodSetupSection
             theme="dark"
             interval={interval}
+            onIntervalChange={setInterval}
             payDate={payAnchor}
-            onChange={setPayAnchor}
+            onPayDateChange={setPayAnchor}
           />
         </View>
-
         <View className="gap-3 pt-4 w-full">
           <Btn
             color="green"

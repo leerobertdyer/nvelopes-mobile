@@ -312,7 +312,6 @@ export default function BudgetDetails({
               onIntervalChange={() => {}}
               payDate={payDate.toDate()}
               onPayDateChange={() => {}}
-              intervalLabel="Pay period"
             />
           )}
           <View className="gap-2 pt-1 border-t border-my-black-dark/15">

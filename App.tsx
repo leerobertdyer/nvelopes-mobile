@@ -8,7 +8,7 @@ import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import Settings from "./src/screens/Settings";
+import SettingsScreen from "./src/screens/Settings";
 import "./global.css";
 import Toast, { BaseToast, BaseToastProps } from "react-native-toast-message";
 import Debt from "./src/screens/Debt";
@@ -99,7 +99,7 @@ function RootStack() {
       }}
     >
       <Stack.Screen name="Home" component={Home} />
-      <Stack.Screen name="Settings" component={Settings} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen name="Debt" component={Debt} />
       <Stack.Screen name="AcceptInvite" component={AcceptInvite} />
     </Stack.Navigator>
