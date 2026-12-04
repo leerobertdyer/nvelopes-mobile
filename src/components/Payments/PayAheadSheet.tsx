@@ -35,7 +35,12 @@ export default function PayAheadSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-my-black-dark/80">
+      <View className="flex-1 justify-end">
+        <Pressable
+          className="absolute inset-0 bg-my-black-dark/80"
+          onPress={onClose}
+          accessibilityLabel="Close pay ahead"
+        />
         <View className="w-full max-h-[70%] rounded-t-md border-2 border-my-black-dark bg-my-white-light overflow-hidden">
           <View className="bg-my-green-dark px-4 py-3 items-center">
             <MyText className="text-my-white-light font-bold text-base">Pay ahead — {stored.name}</MyText>
