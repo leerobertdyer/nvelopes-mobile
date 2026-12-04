@@ -1,7 +1,7 @@
 import DateDropdownPicker from "./DateDropdownPicker";
 import { BIWEEKLY, MONTHLY, SPLIT, WEEKLY, YEARLY } from "../../constants";
 import type { Interval, Payment, PaymentTypeOption } from "../../types";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { editPayments } from "../../firebase/editData";
 import { generateFreshPayment, removeVirtualIdPortion } from "../../util/util";
 import { format } from "date-fns";
@@ -17,9 +17,12 @@ import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { MyText } from "../MyText";
 import firestore from "@react-native-firebase/firestore";
 import Toast from "react-native-toast-message";
+import ActionButtonBar from "../Buttons/ActionButtonBar";
 
 type User = FirebaseAuthTypes.User;
 const { Timestamp } = firestore;
+
+type WizardStep = "type" | "name" | "amount" | "dueDate" | "total" | "interestRate" | "interval" | "review";
 
 interface IPaymentForm {
   paymentToEdit: Payment | null;
@@ -27,6 +30,62 @@ interface IPaymentForm {
   handleBack: () => void;
   /** Called when a payment is updated in place (e.g. Pay extra on a debt). Optional. */
   onPaymentUpdated?: (payment: Payment) => void;
+}
+
+function getPaymentTypeFromPayment(p: Payment): PaymentTypeOption {
+  if (p.type === "DEBT") return "DEBT";
+  return "BILL";
+}
+
+function buildWizardSteps(
+  paymentToEdit: Payment | null,
+  selectedPaymentType: PaymentTypeOption | null,
+  splitBillAcrossPayPeriods: boolean,
+): WizardStep[] {
+  if (!selectedPaymentType && !paymentToEdit) return ["type"];
+
+  const steps: WizardStep[] = [];
+  if (!paymentToEdit) steps.push("type");
+  steps.push("name", "amount", "dueDate");
+  if (selectedPaymentType === "DEBT") {
+    steps.push("total", "interestRate", "interval");
+  } else if (selectedPaymentType === "BILL" && !splitBillAcrossPayPeriods) {
+    steps.push("interval");
+  }
+  steps.push("review");
+  return steps;
+}
+
+function intervalLabel(interval: Interval | undefined): string {
+  switch (interval) {
+    case MONTHLY:
+      return "Monthly";
+    case WEEKLY:
+      return "Weekly";
+    case BIWEEKLY:
+      return "Bi-Weekly";
+    case YEARLY:
+      return "Yearly";
+    case SPLIT:
+      return "Split across pay periods";
+    default:
+      return "—";
+  }
+}
+
+interface ReviewRowProps {
+  label: string;
+  value: string;
+  onPress: () => void;
+}
+
+function ReviewRow({ label, value, onPress }: ReviewRowProps) {
+  return (
+    <Pressable onPress={onPress} className="w-full flex-row justify-between items-center py-3 border-b border-my-black-dark/20">
+      <MyText className="text-my-black-dark/70">{label}</MyText>
+      <MyText className="text-my-black-dark font-bold text-right flex-shrink ml-4">{value}</MyText>
+    </Pressable>
+  );
 }
 
 export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymentForm) {
@@ -39,27 +98,29 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
     paymentToEdit?.interestRate != null ? String(paymentToEdit.interestRate) : "",
   );
 
-  // For new payments, start with type selection
   const [selectedPaymentType, setSelectedPaymentType] = useState<PaymentTypeOption | null>(
     paymentToEdit ? getPaymentTypeFromPayment(paymentToEdit) : null,
   );
 
-  // Track if user wants to split bill across pay periods (for BILL type only)
   const [splitBillAcrossPayPeriods, setSplitBillAcrossPayPeriods] = useState(
     paymentToEdit?.interval === SPLIT && paymentToEdit?.recurring === true,
   );
 
-  // Helper to determine PaymentTypeOption from existing Payment
-  function getPaymentTypeFromPayment(p: Payment): PaymentTypeOption {
-    if (p.type === "DEBT") return "DEBT";
-    // For BILL with SPLIT interval, it's still a Bill (just split across pay periods)
-    return "BILL";
-  }
+  const [currentStep, setCurrentStep] = useState<WizardStep>(paymentToEdit ? "review" : "type");
+  const [returnToReview, setReturnToReview] = useState(false);
 
-  // Handle payment type selection
+  const wizardSteps = useMemo(
+    () => buildWizardSteps(paymentToEdit, selectedPaymentType, splitBillAcrossPayPeriods),
+    [paymentToEdit, selectedPaymentType, splitBillAcrossPayPeriods],
+  );
+
+  const stepIndex = wizardSteps.indexOf(currentStep);
+  const stepNumber = stepIndex >= 0 ? stepIndex + 1 : 1;
+  const stepTotal = wizardSteps.length;
+
   function handleSelectPaymentType(type: PaymentTypeOption) {
     setSelectedPaymentType(type);
-    setSplitBillAcrossPayPeriods(false); // Reset split toggle
+    setSplitBillAcrossPayPeriods(false);
 
     switch (type) {
       case "BILL":
@@ -67,7 +128,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
         setNewPayment({
           ...newPayment,
           type: "BILL",
-          interval: undefined, // Let user choose
+          interval: undefined,
           recurring: undefined,
           total: undefined,
           interestRate: undefined,
@@ -77,14 +138,15 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
         setNewPayment({
           ...newPayment,
           type: "DEBT",
-          interval: undefined, // Let user choose
+          interval: undefined,
           recurring: undefined,
         });
         break;
     }
+    setReturnToReview(false);
+    setCurrentStep("name");
   }
 
-  // Handle toggling split for BILL type
   function handleToggleSplitBill(enabled: boolean) {
     setSplitBillAcrossPayPeriods(enabled);
     if (enabled) {
@@ -106,7 +168,7 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
     setNewPayment({
       ...newPayment,
       interval: i,
-      recurring: undefined, // Clear recurring for non-SPLIT intervals
+      recurring: undefined,
     });
   }
 
@@ -116,6 +178,37 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
       ...prev,
       dueDate: Timestamp.fromDate(localDate),
     }));
+  }
+
+  function jumpToStep(step: WizardStep) {
+    setReturnToReview(currentStep === "review");
+    setCurrentStep(step);
+  }
+
+  function goNext() {
+    if (returnToReview) {
+      setCurrentStep("review");
+      setReturnToReview(false);
+      return;
+    }
+    const idx = wizardSteps.indexOf(currentStep);
+    if (idx >= 0 && idx < wizardSteps.length - 1) {
+      setCurrentStep(wizardSteps[idx + 1]);
+    }
+  }
+
+  function goBack() {
+    if (returnToReview) {
+      setCurrentStep("review");
+      setReturnToReview(false);
+      return;
+    }
+    const idx = wizardSteps.indexOf(currentStep);
+    if (idx <= 0) {
+      handleBack();
+      return;
+    }
+    setCurrentStep(wizardSteps[idx - 1]);
   }
 
   async function editPayment() {
@@ -155,14 +248,12 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
   async function handleSavePayment() {
     if (paymentToEdit) await editPayment();
     else await addPayment();
-    handleBack();
   }
 
-  // Get label for payment type
   function getPaymentTypeLabel(): string {
     switch (selectedPaymentType) {
       case "BILL":
-        return splitBillAcrossPayPeriods ? "Bill (Split)" : "Bill";
+        return splitBillAcrossPayPeriods ? "Bill (split)" : "Bill";
       case "DEBT":
         return "Debt";
       default:
@@ -170,44 +261,85 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
     }
   }
 
-  // Check if form is complete enough to save
-  const canSave = selectedPaymentType && newPayment.name && newPayment.amount > 0 && newPayment.interval && newPayment.dueDate;
+  const canSave =
+    selectedPaymentType && newPayment.name.trim() && newPayment.amount > 0 && newPayment.interval && newPayment.dueDate;
+
+  function canProceed(step: WizardStep): boolean {
+    switch (step) {
+      case "name":
+        return newPayment.name.trim().length > 0;
+      case "amount":
+        return newPayment.amount > 0;
+      case "dueDate":
+        return true;
+      case "total":
+        return (newPayment.total ?? 0) > 0;
+      case "interestRate":
+        return true;
+      case "interval":
+        return !!newPayment.interval;
+      case "review":
+        return !!canSave;
+      default:
+        return false;
+    }
+  }
+
+  function stepTitle(step: WizardStep): string {
+    switch (step) {
+      case "type":
+        return "Payment type";
+      case "name":
+        return "Name";
+      case "amount":
+        return "Amount";
+      case "dueDate":
+        return "Due date";
+      case "total":
+        return "Total owed";
+      case "interestRate":
+        return "Interest rate";
+      case "interval":
+        return "Frequency";
+      case "review":
+        return "Review";
+      default:
+        return "";
+    }
+  }
+
+  const showStepProgress = currentStep !== "type" || !!selectedPaymentType;
+  const headerTitle = paymentToEdit ? "Edit Payment" : "Add Payment";
 
   return (
-    <ScrollView
-      className=""
-      contentContainerStyle={{
-        flexGrow: 1,
-      }}
-    >
-      <View className="gap-2 justify-center text-my-white-dark bg-my-green-dark w-full h-fit text-center px-2 py-8 m-auto">
-        <MyText className="text-center w-full text-my-white-light p-2 text-3xl">
-          {paymentToEdit ? "Edit Payment" : "Add Payment"}
-        </MyText>
-        {/* Step 1: Payment Type Selection (for new payments only) */}
-        {!selectedPaymentType && !paymentToEdit ? (
-          <View className="w-full justify-center px-2 mt-12">
-            <PaymentTypeSelector onSelect={handleSelectPaymentType} onBack={handleBack} />
+    <View className="flex-1 w-full bg-my-white-light">
+      <View className="bg-my-green-dark w-full px-4 py-6 items-center">
+        <MyText className="text-my-white-light text-2xl font-bold">{headerTitle}</MyText>
+        {showStepProgress && currentStep !== "review" && (
+          <MyText className="text-my-white-light/90 mt-1">
+            Step {stepNumber} of {stepTotal} — {stepTitle(currentStep)}
+          </MyText>
+        )}
+        {currentStep === "review" && <MyText className="text-my-white-light/90 mt-1">Review & save</MyText>}
+      </View>
+
+      <ScrollView
+        className="flex-1 w-full"
+        contentContainerClassName="flex-grow justify-center items-center px-4 py-6"
+        keyboardShouldPersistTaps="handled"
+      >
+        {currentStep === "type" && (
+          <View className="w-full max-w-md">
+            <PaymentTypeSelector onSelect={handleSelectPaymentType} />
           </View>
-        ) : (
-          <>
-            {/* Show current type with option to change */}
-            {!paymentToEdit && (
-              <View className="w-full items-center gap-[1px] mt-4">
-                <MyText className="text-lg text-my-white-light">
-                  Type: <MyText className="font-bold">{getPaymentTypeLabel()}</MyText>
-                </MyText>
+        )}
 
-                <Pressable className="mb-8" onPress={() => setSelectedPaymentType(null)}>
-                  <MyText className="text-my-blue-light text-xs">(Change)</MyText>
-                </Pressable>
-              </View>
-            )}
-
-            {/* Payment Name */}
+        {currentStep === "name" && (
+          <View className="w-full max-w-md gap-4">
+            <MyText className="text-center text-my-black-dark">What is this payment called?</MyText>
             <Input
               id="name"
-              value={newPayment?.name.toLowerCase()}
+              value={newPayment.name}
               placeholder="Enter payment name"
               onChange={(e) =>
                 setNewPayment({
@@ -216,155 +348,181 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
                 })
               }
             />
-
-            {/* Payment Amount */}
-            {newPayment.name && (
-              <View className="items-center w-full mb-4">
-                <MoneyInput
-                  id="amount"
-                  label="Payment Amont"
-                  value={newPayment?.amount ?? 0}
-                  onChange={(amount) => {
-                    setNewPayment({
-                      ...newPayment,
-                      amount,
-                    });
-                  }}
-                  placeholder="Payment amount"
-                />
-                {splitBillAcrossPayPeriods && (
-                  <MyText className="text-xs text-my-white-light mt-1">
-                    This monthly amount will be split across your pay periods
-                  </MyText>
-                )}
-              </View>
-            )}
-
-            {/* Split toggle for BILL type only */}
-            {selectedPaymentType === "BILL" &&
-              newPayment.name &&
-              newPayment.amount > 0 &&
-              payPeriodInterval !== ("MONTHLY" as Interval) && (
-                <View className="flex-row items-center gap-3 mb-4 w-full justify-center">
-                  <MyText className="text-sm w-fit text-my-white-light">Split across pay periods</MyText>
-
-                  <Pressable
-                    className={`w-5 h-5 rounded-sm border-2 ${splitBillAcrossPayPeriods ? "bg-black border-white" : "bg-white border-black"}`}
-                    onPress={() => handleToggleSplitBill(!splitBillAcrossPayPeriods)}
-                  />
-                </View>
-              )}
-
-            {/* Due/Target Date */}
-            {newPayment.name && newPayment.amount > 0 && (
-              <View className="items-center w-full">
-                <MyText className="text-my-white-base">"Due Date"</MyText>
-                <View className="rounded-md border-2 border-my-white-dark bg-my-white-light p-2 w-[90%]">
-                  <DateDropdownPicker value={dueDateValue} onChange={handleDueDateChange} yearWindow={{ past: 1, future: 2 }} />
-                </View>
-              </View>
-            )}
-
-            {/* Total Owed (for DEBT type only) */}
-            {selectedPaymentType === "DEBT" && newPayment.name && newPayment.amount > 0 && (
-              <View className="items-center w-full mt-4">
-                <MoneyInput
-                  id="total"
-                  label="Total Owed"
-                  value={newPayment?.total ?? 0}
-                  onChange={(total) =>
-                    setNewPayment({
-                      ...newPayment,
-                      total,
-                    })
-                  }
-                  placeholder="Total remaining balance"
-                />
-              </View>
-            )}
-
-            {/* Interest rate (optional, for DEBT type only) */}
-            {selectedPaymentType === "DEBT" && newPayment.name && newPayment.amount > 0 && (
-              <View className="items-center w-full mt-4">
-                <MyText className="text-my-white-light">Interest rate (%) – optional</MyText>
-                <Input
-                  id="interestRate"
-                  numeric
-                  value={interestRateInput}
-                  onChange={(text) => {
-                    if (text === "") {
-                      setInterestRateInput("");
-                      setNewPayment((prev) => ({ ...prev, interestRate: undefined }));
-                      return;
-                    }
-                    if (!/^\d*\.?\d*$/.test(text)) return;
-                    const num = Number(text);
-                    if (!isNaN(num) && (num < 0 || num > 100)) return;
-                    setInterestRateInput(text);
-                    setNewPayment((prev) => ({
-                      ...prev,
-                      interestRate: text === "." ? undefined : num,
-                    }));
-                  }}
-                  placeholder="e.g. 5.5"
-                />
-              </View>
-            )}
-
-            {/* Interval selector for BILL (non-split) and DEBT */}
-            {((selectedPaymentType === "BILL" && !splitBillAcrossPayPeriods) || selectedPaymentType === "DEBT") &&
-              newPayment.name &&
-              newPayment.amount > 0 && (
-                <View className="items-center w-full mt-4">
-                  <MyText className="text-my-white-light">Payment Frequency</MyText>
-                  <Picker
-                    selectedValue={newPayment.interval || ""}
-                    onValueChange={(e) => handleSetNewInterval(e.toUpperCase() as Interval)}
-                    style={{
-                      width: "70%",
-                      backgroundColor: "#fff2d9",
-                      borderRadius: 9,
-                    }}
-                  >
-                    <Picker.Item value="" enabled={false} label="-- Select Frequency --" />
-                    <Picker.Item value={MONTHLY} label="Monthly" />
-                    <Picker.Item value={WEEKLY} label="Weekly" />
-                    <Picker.Item value={BIWEEKLY} label="Bi-Weekly" />
-                    <Picker.Item value={YEARLY} label="Yearly" />
-                  </Picker>
-                </View>
-              )}
-          </>
+          </View>
         )}
-        {/* Save/Back buttons - show when we have enough info */}
-        {canSave ? (
-          <View className="text-my-black-base pb-8 w-full mt-4">
-            <View className="text-center mb-4 p-3 bg-my-white-light rounded-md mx-4 items-center">
-              <MyText className="text-my-green-dark font-bold">
-                {newPayment?.name} <MyText className="text-my-red-dark">${newPayment?.amount.toFixed(2)}</MyText>
-              </MyText>
-              <View className="text-sm mt-1">
-                {splitBillAcrossPayPeriods ? (
-                  <MyText>Monthly amount split across your pay periods</MyText>
-                ) : (
-                  <MyText>
-                    Due {newPayment.interval?.toLowerCase()} on the{" "}
-                    <MyText className="text-my-blue-dark">{format(newPayment.dueDate.toDate(), "do")}</MyText>
-                  </MyText>
-                )}
+
+        {currentStep === "amount" && (
+          <View className="w-full max-w-md gap-4 items-center">
+            <MoneyInput
+              id="amount"
+              label="Payment amount"
+              value={newPayment.amount ?? 0}
+              onChange={(amount) => {
+                setNewPayment({
+                  ...newPayment,
+                  amount,
+                });
+              }}
+              placeholder="Payment amount"
+            />
+            {selectedPaymentType === "BILL" && payPeriodInterval !== ("MONTHLY" as Interval) && (
+              <View className="flex-row items-center gap-3 w-full justify-center">
+                <MyText className="text-sm text-my-black-dark">Split across pay periods</MyText>
+                <Pressable
+                  className={`w-5 h-5 rounded-sm border-2 border-my-black-dark ${splitBillAcrossPayPeriods ? "bg-my-black-dark" : "bg-white"}`}
+                  onPress={() => handleToggleSplitBill(!splitBillAcrossPayPeriods)}
+                />
               </View>
-            </View>
-            <View className="gap-4 items-center justify-center w-full">
-              <Btn color="gold" text="Save" onPress={handleSavePayment} />
-              <Btn color="red" text="Cancel" onPress={() => handleBack()} />
+            )}
+            {splitBillAcrossPayPeriods && (
+              <MyText className="text-xs text-my-black-dark/70 text-center">
+                This monthly amount will be split across your pay periods
+              </MyText>
+            )}
+          </View>
+        )}
+
+        {currentStep === "dueDate" && (
+          <View className="w-full max-w-md gap-3 items-center">
+            <MyText className="text-my-black-dark">When is it due?</MyText>
+            <View className="rounded-md border-2 border-my-black-dark bg-white p-2 w-full">
+              <DateDropdownPicker value={dueDateValue} onChange={handleDueDateChange} yearWindow={{ past: 1, future: 2 }} />
             </View>
           </View>
-        ) : selectedPaymentType ? (
-          <View className="mt-4 w-full flex justify-center items-center">
-            <Btn color="red" text="Cancel" onPress={() => handleBack()} />
+        )}
+
+        {currentStep === "total" && (
+          <View className="w-full max-w-md">
+            <MoneyInput
+              id="total"
+              label="Total owed"
+              value={newPayment.total ?? 0}
+              onChange={(total) =>
+                setNewPayment({
+                  ...newPayment,
+                  total,
+                })
+              }
+              placeholder="Total remaining balance"
+            />
           </View>
-        ) : null}
-      </View>
-    </ScrollView>
+        )}
+
+        {currentStep === "interestRate" && (
+          <View className="w-full max-w-md gap-3 items-center">
+            <MyText className="text-my-black-dark text-center">Annual interest rate (optional)</MyText>
+            <Input
+              id="interestRate"
+              numeric
+              value={interestRateInput}
+              onChange={(text) => {
+                if (text === "") {
+                  setInterestRateInput("");
+                  setNewPayment((prev) => ({ ...prev, interestRate: undefined }));
+                  return;
+                }
+                if (!/^\d*\.?\d*$/.test(text)) return;
+                const num = Number(text);
+                if (!isNaN(num) && (num < 0 || num > 100)) return;
+                setInterestRateInput(text);
+                setNewPayment((prev) => ({
+                  ...prev,
+                  interestRate: text === "." ? undefined : num,
+                }));
+              }}
+              placeholder="e.g. 5.5"
+            />
+          </View>
+        )}
+
+        {currentStep === "interval" && (
+          <View className="w-full max-w-md gap-3 items-center">
+            <MyText className="text-my-black-dark">How often is this payment due?</MyText>
+            <Picker
+              selectedValue={newPayment.interval || ""}
+              onValueChange={(e) => handleSetNewInterval(e.toUpperCase() as Interval)}
+              style={{
+                width: "100%",
+                backgroundColor: "#fff2d9",
+                borderRadius: 9,
+              }}
+            >
+              <Picker.Item value="" enabled={false} label="-- Select frequency --" />
+              <Picker.Item value={MONTHLY} label="Monthly" />
+              <Picker.Item value={WEEKLY} label="Weekly" />
+              <Picker.Item value={BIWEEKLY} label="Bi-Weekly" />
+              <Picker.Item value={YEARLY} label="Yearly" />
+            </Picker>
+          </View>
+        )}
+
+        {currentStep === "review" && (
+          <View className="w-full max-w-md gap-4">
+            <View className="rounded-md border-2 border-my-black-dark overflow-hidden bg-white px-4">
+              {!paymentToEdit && (
+                <ReviewRow label="Type" value={getPaymentTypeLabel()} onPress={() => jumpToStep("type")} />
+              )}
+              <ReviewRow label="Name" value={newPayment.name || "—"} onPress={() => jumpToStep("name")} />
+              <ReviewRow label="Amount" value={`$${newPayment.amount.toFixed(2)}`} onPress={() => jumpToStep("amount")} />
+              <ReviewRow
+                label="Due date"
+                value={format(newPayment.dueDate.toDate(), "MMM d, yyyy")}
+                onPress={() => jumpToStep("dueDate")}
+              />
+              {selectedPaymentType === "DEBT" && (
+                <>
+                  <ReviewRow
+                    label="Total owed"
+                    value={`$${(newPayment.total ?? 0).toFixed(2)}`}
+                    onPress={() => jumpToStep("total")}
+                  />
+                  <ReviewRow
+                    label="Interest rate"
+                    value={newPayment.interestRate != null ? `${newPayment.interestRate}%` : "None"}
+                    onPress={() => jumpToStep("interestRate")}
+                  />
+                </>
+              )}
+              <ReviewRow
+                label="Frequency"
+                value={intervalLabel(newPayment.interval)}
+                onPress={() => {
+                  if (splitBillAcrossPayPeriods) jumpToStep("amount");
+                  else if (selectedPaymentType === "DEBT" || selectedPaymentType === "BILL") jumpToStep("interval");
+                }}
+              />
+            </View>
+
+            <View className="gap-3 items-center w-full">
+              <Btn color="gold" text="Save" onPress={handleSavePayment} disabled={!canSave} />
+              <Btn color="red" text="Cancel" onPress={handleBack} />
+            </View>
+          </View>
+        )}
+
+        {currentStep !== "type" && currentStep !== "review" && (
+          <View className="w-full max-w-md items-center gap-3 mt-8">
+            {currentStep === "interestRate" ? (
+              <View className="flex-row gap-3 justify-center w-full">
+                <Btn color="gold" text="Next" onPress={goNext} disabled={!canProceed(currentStep)} />
+                <Btn color="green" text="Skip" onPress={goNext} />
+              </View>
+            ) : (
+              <Btn color="gold" text="Next" onPress={goNext} disabled={!canProceed(currentStep)} />
+            )}
+          </View>
+        )}
+
+        {currentStep === "type" && (
+          <View className="w-full items-center mt-8">
+            <Btn color="red" text="Cancel" onPress={handleBack} />
+          </View>
+        )}
+
+        <View className="w-full mt-8">
+          <ActionButtonBar onBack={goBack} />
+        </View>
+      </ScrollView>
+    </View>
   );
 }
