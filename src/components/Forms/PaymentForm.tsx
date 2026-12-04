@@ -58,6 +58,19 @@ function buildWizardSteps(
   return steps;
 }
 
+/** Wizard save merges onto the stored payment so paidDates / paidAmounts / originalTotal are not dropped. */
+function mergeEditedPayment(stored: Payment, edits: Payment, storedId: string): Payment {
+  const { id: _id, isInInterval: _virtual, ...editFields } = edits;
+  return {
+    ...stored,
+    ...editFields,
+    id: storedId,
+    paidDates: stored.paidDates,
+    paidAmounts: stored.paidAmounts,
+    originalTotal: stored.originalTotal,
+  };
+}
+
 function intervalLabel(interval: Interval | undefined): string {
   switch (interval) {
     case MONTHLY:
@@ -92,7 +105,7 @@ function ReviewRow({ label, value, onPress }: ReviewRowProps) {
   );
 }
 
-export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymentForm) {
+export default function PaymentForm({ paymentToEdit, user, handleBack, onPaymentUpdated }: IPaymentForm) {
   const { activeBudgetId } = useBudget();
   const { payPeriodInterval, payments, setPayments } = useDatabase();
 
@@ -227,19 +240,19 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
   }
 
   async function editPayment() {
-    if (!user || !newPayment || !paymentToEdit) return;
+    if (!user || !newPayment || !paymentToEdit || !activeBudgetId) return;
     const originalPaymentToEditId = removeVirtualIdPortion(paymentToEdit);
-    setPayments((prev) => {
-      const updatedPayments = prev.map((p) => {
-        const currentPaymentOriginalId = removeVirtualIdPortion(p);
-        return currentPaymentOriginalId === originalPaymentToEditId ? { ...newPayment, id: originalPaymentToEditId } : p;
-      });
-      if (activeBudgetId) editPayments(updatedPayments, activeBudgetId);
-      return updatedPayments;
-    });
+    const stored = payments.find((p) => p.id === originalPaymentToEditId);
+    if (!stored) return;
 
-    handleBack();
+    const merged = mergeEditedPayment(stored, newPayment, originalPaymentToEditId);
+    const updatedPayments = payments.map((p) => (p.id === originalPaymentToEditId ? merged : p));
+
+    setPayments(updatedPayments);
+    await editPayments(updatedPayments, activeBudgetId);
+    onPaymentUpdated?.(merged);
     Toast.show({ type: "success", text1: "Payment updated" });
+    handleBack();
   }
 
   async function addPayment() {
