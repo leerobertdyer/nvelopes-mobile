@@ -386,9 +386,7 @@ export default function Debt() {
     .filter((d): d is Date => d !== null && !isNaN(d.getTime()));
 
   const finalPaymentDateStr =
-    payoffDatesParsed.length > 0
-      ? format(new Date(Math.max(...payoffDatesParsed.map((d) => d.getTime()))), "MMM yyyy")
-      : null;
+    payoffDatesParsed.length > 0 ? format(new Date(Math.max(...payoffDatesParsed.map((d) => d.getTime()))), "MMM yyyy") : null;
 
   const snowballPayoffDate = calculateSnowballPayoffDate(
     debts,
@@ -399,15 +397,13 @@ export default function Debt() {
   );
   const snowballPayoffDateStr = snowballPayoffDate ? format(snowballPayoffDate, "MMM yyyy") : null;
 
-  const snowballTargetName = effectiveSnowballTargetId
-    ? getSnowballName(payments, effectiveSnowballTargetId)
-    : "None";
+  const snowballTargetName = effectiveSnowballTargetId ? getSnowballName(payments, effectiveSnowballTargetId) : "None";
 
   const paidOffTotal = paidOffDebts.reduce((acc, d) => acc + (d.originalTotal ?? 0), 0);
   const warningDebt = payoffWarningDebtId ? debts.find((d) => d.id === payoffWarningDebtId) : null;
 
   return (
-    <Pressable onPress={Keyboard.dismiss} className="w-full px-4 pt-2 pb-8 gap-4">
+    <Pressable onPress={Keyboard.dismiss} className="w-full pt-2 pb-8 gap-4">
       {/* Total Debt Summary Card */}
       <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
         <View className="bg-my-red-dark py-3 px-4 items-center">
@@ -445,12 +441,6 @@ export default function Debt() {
                   w="w-full"
                 />
               </View>
-              <Pressable
-                onPress={Keyboard.dismiss}
-                className="bg-my-blue-dark px-3 py-2.5 rounded-md border border-my-black-dark"
-              >
-                <MyText className="text-my-white-light text-xs font-bold">Done</MyText>
-              </Pressable>
             </View>
           </View>
         )}
@@ -598,9 +588,7 @@ export default function Debt() {
                   {d.interestRate != null ? `${d.interestRate}%` : "—"}
                 </MyText>
 
-                <MyText className="flex-[3] text-right text-sm font-bold text-my-red-dark">
-                  ${(d.total ?? 0).toFixed(2)}
-                </MyText>
+                <MyText className="flex-[3] text-right text-sm font-bold text-my-red-dark">${(d.total ?? 0).toFixed(2)}</MyText>
               </Pressable>
             );
           })}

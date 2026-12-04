@@ -45,19 +45,13 @@ export default function Nvelopes() {
     if (ok) setIsAdding(false);
   }
 
-  const nvelopesRemaining = envelopes.reduce((acc, n) => n.total - n.spent + acc, 0);
+  const nvelopesTotal = envelopes.reduce((acc, n) => n.total - n.spent + acc, 0);
 
   return (
     <View className="justify-between items-center w-full flex-1 mb-4">
-      <View className="w-full bg-my-black-light px-4 py-2.5 items-center mb-2">
-        <MyText className="text-my-white-light/70 text-xs uppercase">Nvelopes Remaining</MyText>
-        <MyText
-          className={`text-lg font-bold ${
-            nvelopesRemaining < 0 ? "text-my-red-light" : nvelopesRemaining > 0 ? "text-my-green-light" : "text-my-white-light"
-          }`}
-        >
-          ${nvelopesRemaining.toFixed(2)}
-        </MyText>
+      <View className="w-full bg-my-black-light px-4 py-2 items-center mb-2 flex-row justify-center gap-2">
+        <MyText className="text-my-white-light/70 text-xs uppercase">Nvelopes Total</MyText>
+        <MyText className="text-lg font-bold  text-my-green-light">${nvelopesTotal.toFixed(2)}</MyText>
       </View>
       {envelopes.length > 0 && (
         <DraggableNvelope
