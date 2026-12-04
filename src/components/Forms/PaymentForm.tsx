@@ -17,7 +17,6 @@ import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { MyText } from "../MyText";
 import firestore from "@react-native-firebase/firestore";
 import Toast from "react-native-toast-message";
-import ActionButtonBar from "../Buttons/ActionButtonBar";
 
 type User = FirebaseAuthTypes.User;
 const { Timestamp } = firestore;
@@ -531,34 +530,27 @@ export default function PaymentForm({ paymentToEdit, user, handleBack, onPayment
             </View>
 
             <View className="gap-3 items-center w-full">
-              <Btn color="gold" text="Save" onPress={handleSavePayment} disabled={!canSave} />
-              <Btn color="red" text="Cancel" onPress={handleBack} />
+              <Btn color="gold" text="Save" w="w-full" onPress={handleSavePayment} disabled={!canSave} />
+              <Btn color="red" text="Cancel" w="w-full" onPress={handleBack} />
             </View>
           </View>
         )}
 
         {currentStep !== "type" && currentStep !== "review" && (
           <View className="w-full max-w-md items-center gap-3 mt-8">
-            {currentStep === "interestRate" ? (
-              <View className="flex-row gap-3 justify-center w-full">
-                <Btn color="gold" text="Next" onPress={goNext} disabled={!canProceed(currentStep)} />
-                <Btn color="green" text="Skip" onPress={goNext} />
-              </View>
-            ) : (
-              <Btn color="gold" text="Next" onPress={goNext} disabled={!canProceed(currentStep)} />
+            <Btn color="gold" text="Next" w="w-full" onPress={goNext} disabled={!canProceed(currentStep)} />
+            {currentStep === "interestRate" && (
+              <Btn color="green" text="Skip interest rate" w="w-full" onPress={goNext} />
             )}
+            <Btn color="red" text="Back" w="w-full" onPress={goBack} />
           </View>
         )}
 
         {currentStep === "type" && (
-          <View className="w-full items-center mt-8">
-            <Btn color="red" text="Cancel" onPress={handleBack} />
+          <View className="w-full max-w-md items-center gap-3 mt-8">
+            <Btn color="red" text="Cancel" w="w-full" onPress={handleBack} />
           </View>
         )}
-
-        <View className="w-full mt-8">
-          <ActionButtonBar onBack={goBack} />
-        </View>
       </ScrollView>
     </View>
   );

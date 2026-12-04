@@ -97,6 +97,11 @@ export default function MainView() {
   const onboardingAutoShownRef = useRef(false);
 
   useEffect(() => {
+    onboardingAutoShownRef.current = false;
+    setShowOnboarding(false);
+  }, [user?.uid]);
+
+  useEffect(() => {
     if (!isNewUser || onboardingAutoShownRef.current) return;
     onboardingAutoShownRef.current = true;
     setShowOnboarding(true);

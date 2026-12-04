@@ -225,19 +225,20 @@ export async function updateBudgetName(budgetId: string, _userId: string, newNam
 /**
  * Create first budget with defaults so MainView can render (e.g. when user skips first-time setup).
  */
-export async function completeDemoWithDefaults(user: User): Promise<boolean> {
-  if (!user) return false;
+/** Demo skip: create budget with defaults and skip the post-signup onboarding flag. */
+export async function completeDemoWithDefaults(user: User): Promise<string | null> {
+  if (!user) return null;
   try {
     const now = new Date();
     const defaultPayDate = firestore.Timestamp.fromDate(new Date(now.getFullYear(), now.getMonth(), 1));
     const budgetId = await createFirstBudget(user);
-    if (!budgetId) return false;
+    if (!budgetId) return null;
     const dataRef = budgetDataRef(budgetId);
-    await dataRef.update({ payDate: defaultPayDate });
-    return true;
+    await dataRef.update({ payDate: defaultPayDate, isNewUser: false });
+    return budgetId;
   } catch (error) {
     console.error("completeDemoWithDefaults failed:", error);
-    return false;
+    return null;
   }
 }
 

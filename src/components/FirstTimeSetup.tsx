@@ -29,16 +29,13 @@ export default function FirstTimeSetup() {
     if (!user) return;
     setIsSubmitting(true);
     await createUserProfile(user);
-    const ok = await completeDemoWithDefaults(user);
-    if (!ok) {
+    const budgetId = await completeDemoWithDefaults(user);
+    if (!budgetId) {
       Toast.show({ type: "error", text1: "Could not continue. Please try again" });
       setIsSubmitting(false);
       return;
     }
-    const defaultPayDate = monthlyAnchorFromDayOfMonth(1);
-    setPayDate(Timestamp.fromDate(defaultPayDate));
-    setPayPeriodInterval(MONTHLY);
-    setDocumentExists(true);
+    await setActiveBudgetId(budgetId);
     await refetchBudgets();
     setIsSubmitting(false);
     navigationRef.navigate("Home" as never);
@@ -66,11 +63,11 @@ export default function FirstTimeSetup() {
       setIsSubmitting(false);
       return;
     }
-    setActiveBudgetId(budgetId);
+    await setActiveBudgetId(budgetId);
     setPayDate(Timestamp.fromDate(payAnchor));
     setPayPeriodInterval(interval);
     setDocumentExists(true);
-    refetchBudgets();
+    await refetchBudgets();
     setIsSubmitting(false);
     navigationRef.navigate("Home" as never);
   }

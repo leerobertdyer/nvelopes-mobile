@@ -9,6 +9,7 @@ import {
 import { useAuth } from "../AuthContext/useAuth";
 import { useBudget } from "../BudgetContext/useBudget";
 import { roundDollars } from "../../util/bankStyleMoney";
+import auth from "@react-native-firebase/auth";
 import firestore from "@react-native-firebase/firestore";
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 
@@ -143,11 +144,15 @@ export default function DatabaseProvider({
           (error as { code?: string }).code === "permission-denied" ||
           (error as { code?: string }).code === "permission_denied" ||
           /permission|insufficient/i.test(String(error?.message ?? ""));
-        if (isPermissionDenied && handleRemovedFromBudget) {
+        if (isPermissionDenied && handleRemovedFromBudget && auth().currentUser) {
           setDbError(null);
           setIsNewUser(false);
           setDocumentExists(true);
           handleRemovedFromBudget();
+        } else if (isPermissionDenied && !auth().currentUser) {
+          setDbError(null);
+          clearBudgetDataState();
+          setIsLoadingDb(false);
         } else {
           setDbError(
             `Database error: ${error.message}. Please try again.`,

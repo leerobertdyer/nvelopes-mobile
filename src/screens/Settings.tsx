@@ -74,6 +74,7 @@ export function SettingsContent({
         setShowDeleteAccountConfirm(false);
         setDeletePasswordStep(false);
         setDeletePassword("");
+        await signout();
         if (navigationRef.isReady()) {
           navigationRef.reset({ index: 0, routes: [{ name: "Home" }] });
         }
