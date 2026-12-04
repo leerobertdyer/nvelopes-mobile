@@ -10,7 +10,8 @@ import { useEffect } from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import SettingsScreen from "./src/screens/Settings";
 import "./global.css";
-import Toast, { BaseToast, BaseToastProps } from "react-native-toast-message";
+import Toast from "react-native-toast-message";
+import { nvelopeToastConfig } from "./src/components/NvelopeToast";
 import Debt from "./src/screens/Debt";
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import TransactionProvider from "./src/context/TransactionContext/TransactionProvider";
@@ -52,39 +53,6 @@ export type RootStackParamList = {
 };
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
-
-const toastConfig = {
-  success: (props: BaseToastProps) => (
-    <BaseToast
-      {...props}
-      style={{
-        borderLeftColor: "#076346",
-        backgroundColor: "#FFF",
-        borderLeftWidth: 16,
-      }}
-      contentContainerStyle={{ paddingHorizontal: 15 }}
-      text1Style={{
-        fontSize: 15,
-        fontWeight: "600",
-        color: "#121212",
-        fontFamily: "myFont",
-      }}
-      text2Style={{ fontSize: 13 }}
-    />
-  ),
-  error: (props: BaseToastProps) => (
-    <BaseToast
-      {...props}
-      style={{ borderLeftColor: "#ad0241", backgroundColor: "FFF" }}
-      text1Style={{
-        fontSize: 15,
-        fontWeight: "600",
-        color: "#121212",
-        fontFamily: "myFont",
-      }}
-    />
-  ),
-};
 
 SplashScreen.preventAutoHideAsync(); // for fonts
 
@@ -136,7 +104,7 @@ function GlobalLayout() {
             <RootStack />
           </KeyboardProvider>
         </ErrorBoundary>
-        <Toast config={toastConfig} position="top" topOffset={60} />
+        <Toast config={nvelopeToastConfig} position="top" topOffset={insets.top + 8} visibilityTime={2800} />
       </NavigationContainer>
     </SafeAreaView>
   );

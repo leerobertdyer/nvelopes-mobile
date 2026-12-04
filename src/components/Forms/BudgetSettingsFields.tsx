@@ -12,8 +12,10 @@ import { editPayDate, editPayPeriodInterval } from "../../firebase/editData";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import firestore from "@react-native-firebase/firestore";
 import PayPeriodSetupSection from "./PayPeriodSetupSection";
+import PayPeriodSummary from "./PayPeriodSummary";
+import ChangePayScheduleModal from "./ChangePayScheduleModal";
 import type { PayPeriodInterval } from "../../constants";
-import { MONTHLY } from "../../constants";
+import { startOfDay } from "date-fns";
 
 export interface BudgetSettingsFieldsProps {
   mode: "create" | "edit";
@@ -38,8 +40,7 @@ export default function BudgetSettingsFields({
 
   const [budgetNameInput, setBudgetNameInput] = useState(budgetMeta?.name ?? "");
   const [isSavingBudgetName, setIsSavingBudgetName] = useState(false);
-  const [savingInterval, setSavingInterval] = useState(false);
-  const [savingPayDate, setSavingPayDate] = useState(false);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
 
   useEffect(() => {
     if (budgetMeta?.name) setBudgetNameInput(budgetMeta.name);
@@ -62,39 +63,27 @@ export default function BudgetSettingsFields({
     }
   }
 
-  async function handleIntervalChange(i: PayPeriodInterval) {
-    onIntervalChange(i);
-    if (mode === "create") return;
+  async function handleSaveSchedule(interval: PayPeriodInterval, date: Date) {
     if (!user || !activeBudgetId) return;
-    setSavingInterval(true);
-    try {
-      await editPayPeriodInterval(i, activeBudgetId);
-      setPayPeriodInterval(i);
-      await refetchBudgets();
-      Toast.show({ type: "success", text1: "Pay period updated" });
-    } catch {
-      Toast.show({ type: "error", text1: "Failed to update pay period" });
-    } finally {
-      setSavingInterval(false);
-    }
-  }
+    const nextDate = startOfDay(date);
+    const prevDate = payDate ? startOfDay(payDate).getTime() : null;
+    const dateChanged = prevDate !== nextDate.getTime();
+    const intervalChanged = intervalValue !== interval;
 
-  async function handlePayDateChange(date: Date) {
-    onPayDateChange(date);
-    if (mode === "create") return;
-    if (!user || !activeBudgetId) return;
-    setSavingPayDate(true);
-    try {
-      await editPayDate(date, activeBudgetId);
-      setPayDate(firestore.Timestamp.fromDate(date));
-      await refetchBudgets();
-      const label = intervalValue === MONTHLY ? "Budget month start updated" : "Payday updated";
-      Toast.show({ type: "success", text1: label });
-    } catch {
-      Toast.show({ type: "error", text1: "Failed to save date" });
-    } finally {
-      setSavingPayDate(false);
+    if (!intervalChanged && !dateChanged) return;
+
+    if (intervalChanged) {
+      await editPayPeriodInterval(interval, activeBudgetId);
+      setPayPeriodInterval(interval);
+      onIntervalChange(interval);
     }
+    if (dateChanged) {
+      await editPayDate(nextDate, activeBudgetId);
+      setPayDate(firestore.Timestamp.fromDate(nextDate));
+      onPayDateChange(nextDate);
+    }
+    await refetchBudgets();
+    Toast.show({ type: "success", text1: "Pay schedule updated" });
   }
 
   return (
@@ -125,15 +114,29 @@ export default function BudgetSettingsFields({
         </View>
       )}
 
-      {savingPayDate && <MyText className="text-my-black-light text-xs italic">Saving…</MyText>}
-
-      <PayPeriodSetupSection
-        interval={intervalValue}
-        onIntervalChange={handleIntervalChange}
-        payDate={payDate}
-        onPayDateChange={handlePayDateChange}
-        intervalDisabled={savingInterval}
-      />
+      {mode === "edit" ? (
+        <>
+          <PayPeriodSummary
+            interval={intervalValue}
+            payDate={payDate}
+            onChangeSchedule={() => setShowScheduleModal(true)}
+          />
+          <ChangePayScheduleModal
+            visible={showScheduleModal}
+            initialInterval={intervalValue}
+            initialPayDate={payDate}
+            onClose={() => setShowScheduleModal(false)}
+            onSave={handleSaveSchedule}
+          />
+        </>
+      ) : (
+        <PayPeriodSetupSection
+          interval={intervalValue}
+          onIntervalChange={(i) => onIntervalChange(i)}
+          payDate={payDate}
+          onPayDateChange={onPayDateChange}
+        />
+      )}
     </View>
   );
 }
