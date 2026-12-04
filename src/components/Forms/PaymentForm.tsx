@@ -37,6 +37,9 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
     paymentToEdit?.dueDate.toDate() ? format(paymentToEdit.dueDate.toDate(), "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"), // Default to today's date string if it's a brand new payment
   );
   const [newPayment, setNewPayment] = useState<Payment>(paymentToEdit ?? generateFreshPayment());
+  const [interestRateInput, setInterestRateInput] = useState<string>(
+    paymentToEdit?.interestRate != null ? String(paymentToEdit.interestRate) : "",
+  );
 
   // For new payments, start with type selection
   const [selectedPaymentType, setSelectedPaymentType] = useState<PaymentTypeOption | null>(
@@ -62,12 +65,14 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
 
     switch (type) {
       case "BILL":
+        setInterestRateInput("");
         setNewPayment({
           ...newPayment,
           type: "BILL",
           interval: undefined, // Let user choose
           recurring: undefined,
           total: undefined,
+          interestRate: undefined,
         });
         break;
       case "DEBT":
@@ -318,14 +323,21 @@ export default function PaymentForm({ paymentToEdit, user, handleBack }: IPaymen
                 <Input
                   id="interestRate"
                   numeric
-                  // className="w-[80%] max-w-[20rem] border-2 p-2 rounded-md border-my-white-dark bg-my-white-light text-my-black-dark"
-                  value={newPayment?.interestRate?.toString() ?? ""}
-                  onChange={(e) => {
-                    const val = e;
-                    setNewPayment({
-                      ...newPayment,
-                      interestRate: val === "" ? undefined : Number(val),
-                    });
+                  value={interestRateInput}
+                  onChange={(text) => {
+                    if (text === "") {
+                      setInterestRateInput("");
+                      setNewPayment((prev) => ({ ...prev, interestRate: undefined }));
+                      return;
+                    }
+                    if (!/^\d*\.?\d*$/.test(text)) return;
+                    const num = Number(text);
+                    if (!isNaN(num) && (num < 0 || num > 100)) return;
+                    setInterestRateInput(text);
+                    setNewPayment((prev) => ({
+                      ...prev,
+                      interestRate: text === "." ? undefined : num,
+                    }));
                   }}
                   placeholder="e.g. 5.5"
                 />

@@ -45,7 +45,6 @@ import Settings from "../screens/Settings";
 import BudgetSettings from "../screens/budgets/BudgetSettings";
 import SpendCashForm from "./Forms/SpendCashForm";
 import Spacer from "./Spacer";
-import NvelopeActionBtns from "./Buttons/NvelopeActionBtns";
 
 export default function MainView() {
   const { user } = useAuth();
@@ -522,41 +521,42 @@ export default function MainView() {
     );
   }
 
-  if (content === "DEBT")
-    return (
-      <View className="h-full">
-        <Debt />
-        <View className="absolute bottom-2 w-full items-center h-fit justify-center">
-          <NvelopeActionBtns n={undefined} onBack={() => setContent("NVELOPES")} />
-        </View>
-      </View>
-    );
-
   return (
     <>
       <View className="w-full text-center items-center flex-1 bg-my-white-light">
         {showLoading && <Loading text={loadingText} />}
         <DraxProvider>
-          <ScrollView className="w-full h-full" contentContainerClassName="grow items-center">
-            <Header
-              handleAddCash={() => setIsAddingCash(true)}
-              handleSpendCash={() => setIsSpendingCash(true)}
-              showBudgetSettings={() => setShowBudgetSettings(true)}
-            />
-            <Spacer h={2} />
+          <ScrollView
+            className="w-full h-full"
+            contentContainerClassName="grow items-center"
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+          >
+            {content !== "DEBT" && (
+              <>
+                <Header
+                  handleAddCash={() => setIsAddingCash(true)}
+                  handleSpendCash={() => setIsSpendingCash(true)}
+                  showBudgetSettings={() => setShowBudgetSettings(true)}
+                />
+                <Spacer h={2} />
 
-            {!payDate && (
-              <Pressable
-                className="mb-4"
-                onPress={() =>
-                  (navigationRef.navigate as Function)("Settings", {
-                    showEditMenu: true,
-                  })
-                }
-              >
-                <MyText className="text-my-green-light underline text-center">Set your pay date in Settings</MyText>
-                <MyText className="text-sm text-my-white-light text-center">to see your pay period in the header.</MyText>
-              </Pressable>
+                {!payDate && (
+                  <Pressable
+                    className="mb-4"
+                    onPress={() =>
+                      (navigationRef.navigate as Function)("Settings", {
+                        showEditMenu: true,
+                      })
+                    }
+                  >
+                    <MyText className="text-my-green-light underline text-center">Set your pay date in Settings</MyText>
+                    <MyText className="text-sm text-my-white-light text-center">
+                      to see your pay period in the header.
+                    </MyText>
+                  </Pressable>
+                )}
+              </>
             )}
 
             {content === "NVELOPES" ? (
@@ -567,6 +567,8 @@ export default function MainView() {
                 handleUpdatePaid={handleUpdatePaid}
                 handleEditBill={handleEditPayment}
               />
+            ) : content === "DEBT" ? (
+              <Debt />
             ) : (
               content === "SETTINGS" && <Settings />
             )}

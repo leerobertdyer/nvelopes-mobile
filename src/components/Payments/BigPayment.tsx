@@ -102,7 +102,7 @@ export default function BigPayment({ handleBack, paymentToEdit, handleUpdatePaid
     return <PaymentForm paymentToEdit={p} user={user} handleBack={handleBack} onPaymentUpdated={handlePaymentUpdated} />;
   if (!p) return <MyText>Error: Missing Payment To Edit</MyText>;
   return (
-    <View className="pt-[3rem] bg-my-white-light w-full">
+    <View className="flex-1 justify-center bg-my-white-light w-full">
       <View className="w-full items-center justify-start">
         <View className="justify-center items-start p-2 w-[17rem] text-my-black-light rounded-md mb-8">
           <MyText className="text-lg text-my-black-dark mb-4 text-center w-full">"{p.name}"</MyText>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Keyboard, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { Picker } from "@react-native-picker/picker";
 import Entypo from "@expo/vector-icons/Entypo";
 import firestore from "@react-native-firebase/firestore";
@@ -407,7 +407,7 @@ export default function Debt() {
   const warningDebt = payoffWarningDebtId ? debts.find((d) => d.id === payoffWarningDebtId) : null;
 
   return (
-    <View className="w-full px-4 pb-8 gap-4">
+    <Pressable onPress={Keyboard.dismiss} className="w-full px-4 pt-2 pb-8 gap-4">
       {/* Total Debt Summary Card */}
       <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
         <View className="bg-my-red-dark py-3 px-4 items-center">
@@ -434,7 +434,24 @@ export default function Debt() {
         {debts.length > 0 && (
           <View className="bg-my-white-base/60 px-4 py-3 items-center gap-2 border-t border-my-black-dark/15">
             <MyText className="text-my-black-dark text-xs text-center">What if you pay extra each month?</MyText>
-            <MoneyInput id="extra-monthly" label="" placeholder="e.g. 400" value={extraMonthly} onChange={setExtraMonthly} />
+            <View className="w-full flex-row items-center justify-center gap-2">
+              <View className="flex-1">
+                <MoneyInput
+                  id="extra-monthly"
+                  label=""
+                  placeholder="e.g. 400"
+                  value={extraMonthly}
+                  onChange={setExtraMonthly}
+                  w="w-full"
+                />
+              </View>
+              <Pressable
+                onPress={Keyboard.dismiss}
+                className="bg-my-blue-dark px-3 py-2.5 rounded-md border border-my-black-dark"
+              >
+                <MyText className="text-my-white-light text-xs font-bold">Done</MyText>
+              </Pressable>
+            </View>
           </View>
         )}
       </View>
@@ -701,7 +718,7 @@ export default function Debt() {
             onPress={() => setPayoffWarningDebtId(null)}
           >
             <Pressable
-              className="bg-my-white-light border-2 border-my-red-dark rounded-md p-5 max-w-[24rem] items-center gap-3"
+              className="bg-my-white-light border-2 border-my-red-dark rounded-md p-5 w-full max-w-[24rem] items-center gap-3"
               onPress={() => {}}
             >
               <Entypo name="warning" size={28} color="#ad0241" />
@@ -709,7 +726,7 @@ export default function Debt() {
                 Payoff cannot be calculated for "{warningDebt.name}". Your minimum payment may be too low to cover interest — try
                 increasing the payment amount.
               </MyText>
-              <Btn color="red" text="Got it" onPress={() => setPayoffWarningDebtId(null)} />
+              <Btn color="red" text="Got it" w="w-full" h="h-[3.5rem]" onPress={() => setPayoffWarningDebtId(null)} />
             </Pressable>
           </Pressable>
         </Modal>
@@ -729,6 +746,6 @@ export default function Debt() {
           onDecline={handleDeclinePayoffRoll}
         />
       )}
-    </View>
+    </Pressable>
   );
 }
