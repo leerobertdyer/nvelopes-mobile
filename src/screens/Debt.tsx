@@ -72,7 +72,8 @@ function InterestRateInput({ d, onSave }: { d: Payment; onSave: (d: Payment, rat
         if (!isNaN(num)) onSave(d, num);
       }}
       keyboardType="decimal-pad"
-      placeholder="0%"
+      placeholder="APR"
+      accessibilityLabel={`APR for ${d.name}`}
     />
   );
 }
@@ -103,7 +104,6 @@ export default function Debt() {
   }, [payments, payDate, payPeriodInterval]);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [showMissingInfoDebts, setShowMissingInfoDebts] = useState(false);
   const [extraMonthly, setExtraMonthly] = useState(0);
   const [showEditSnowball, setShowEditSnowball] = useState(false);
   const [showSnowballTarget, setShowSnowballTarget] = useState(false);
@@ -127,25 +127,24 @@ export default function Debt() {
     setNewSnowballAmount(getSnowballAmount(payments));
   }, [payments]);
 
-  const { debts, debtsMissingInfo, paidOffDebts } = useMemo(() => {
-    const nextMissingInfo: Payment[] = [];
-    const nextDebts: Payment[] = [];
-    const nextPaidOff: Payment[] = [];
+  const { activeDebts, debts, paidOffDebts } = useMemo(() => {
+    const active: Payment[] = [];
+    const paidOff: Payment[] = [];
 
     for (const p of payments) {
       if (p.type !== "DEBT" || isSnowballPayment(p)) continue;
       if (p.total != null && p.total <= 0) {
-        if (p.originalTotal) nextPaidOff.push(p);
-        continue;
+        paidOff.push(p);
+      } else {
+        active.push(p);
       }
-      if (!debtHasAllValues(p)) {
-        nextMissingInfo.push(p);
-        continue;
-      }
-      nextDebts.push(p);
     }
 
-    return { debts: nextDebts, debtsMissingInfo: nextMissingInfo, paidOffDebts: nextPaidOff };
+    return {
+      activeDebts: [...active].sort((a, b) => (a.total ?? Infinity) - (b.total ?? Infinity)),
+      debts: active.filter(debtHasAllValues),
+      paidOffDebts: paidOff,
+    };
   }, [payments]);
 
   useEffect(() => {
@@ -188,8 +187,8 @@ export default function Debt() {
   }, [updateAllPayOffDatesIfNeeded]);
 
   const debtsByLowestOwed = useMemo(
-    () => [...debts].filter((d) => (d.total ?? 0) > 0).sort((a, b) => (a.total ?? 0) - (b.total ?? 0)),
-    [debts],
+    () => activeDebts.filter((d) => (d.total ?? 0) > 0 && debtHasAllValues(d)),
+    [activeDebts],
   );
 
   const effectiveSnowballTargetId =
@@ -474,7 +473,11 @@ export default function Debt() {
 
   const snowballTargetName = effectiveSnowballTargetId ? getSnowballName(payments, effectiveSnowballTargetId) : "None";
 
-  const paidOffTotal = paidOffDebts.reduce((acc, d) => acc + (d.originalTotal ?? 0), 0);
+  const paidOffTotal = paidOffDebts.reduce<number | null>(
+    (total, d) => (d.originalTotal == null ? total : (total ?? 0) + d.originalTotal),
+    null,
+  );
+  const hasMissingOriginalTotals = paidOffDebts.some((d) => d.originalTotal == null);
   const warningDebt = payoffWarningDebtId ? debts.find((d) => d.id === payoffWarningDebtId) : null;
 
   return (
@@ -520,50 +523,6 @@ export default function Debt() {
           </View>
         )}
       </View>
-
-      {/* Missing Info Alert Card */}
-      {debtsMissingInfo.length > 0 && (
-        <View className="w-full rounded-md border-2 border-my-red-dark overflow-hidden bg-white">
-          <Pressable
-            onPress={() => setShowMissingInfoDebts((prev) => !prev)}
-            className="bg-my-red-dark px-4 py-2.5 flex-row items-center justify-between"
-          >
-            <MyText className="text-my-white-light text-sm font-bold">
-              Missing Info on {debtsMissingInfo.length} {debtsMissingInfo.length === 1 ? "Debt" : "Debts"}
-            </MyText>
-            <Entypo name={showMissingInfoDebts ? "chevron-up" : "chevron-down"} size={18} color="#fff2d9" />
-          </Pressable>
-
-          {showMissingInfoDebts && (
-            <View className="bg-my-white-light px-3 py-2">
-              <View className="flex-row items-center pb-2 border-b border-my-black-dark/20">
-                <MyText className="flex-[3] text-xs text-my-black-light font-bold">Name</MyText>
-                <MyText className="flex-[2] text-xs text-my-black-light font-bold text-center">APR %</MyText>
-                <MyText className="flex-[2] text-xs text-my-black-light font-bold text-right">Owed</MyText>
-              </View>
-              {debtsMissingInfo.map((d) => (
-                <View key={d.id} className="flex-row items-center py-2.5 border-b border-my-black-dark/10">
-                  <Pressable className="flex-[3]" onPress={() => openDebtForm(d)}>
-                    <MyText numberOfLines={1} className="text-sm text-my-blue-dark underline">
-                      {d.name}
-                    </MyText>
-                  </Pressable>
-                  <View className="flex-[2] items-center">
-                    {d.interestRate != null ? (
-                      <MyText className="text-sm text-my-black-dark">{d.interestRate}%</MyText>
-                    ) : (
-                      <InterestRateInput d={d} onSave={(debt, rate) => saveDebtInformation({ ...debt, interestRate: rate })} />
-                    )}
-                  </View>
-                  <MyText className="flex-[2] text-sm text-my-black-dark text-right">
-                    {d.total != null ? `$${d.total.toFixed(2)}` : "—"}
-                  </MyText>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-      )}
 
       {/* Snowball Card */}
       <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
@@ -620,7 +579,7 @@ export default function Debt() {
       </View>
 
       {/* Active Debts List */}
-      {debtsByLowestOwed.length > 0 ? (
+      {activeDebts.length > 0 ? (
         <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
           <View className="bg-my-blue-dark px-4 py-2 flex-row items-center">
             <MyText className="flex-[4] text-my-white-light text-xs font-bold">Debt</MyText>
@@ -628,7 +587,34 @@ export default function Debt() {
             <MyText className="flex-[3] text-my-white-light text-xs font-bold text-right">Remaining</MyText>
           </View>
 
-          {debtsByLowestOwed.map((d) => {
+          {activeDebts.map((d) => {
+            if (!debtHasAllValues(d)) {
+              return (
+                <View key={d.id} className="flex-row items-center px-4 py-3 border-t border-my-black-dark/20 bg-my-red-light/40">
+                  <Pressable
+                    className="flex-[4] pr-2"
+                    onPress={() => openDebtForm(d)}
+                    accessibilityRole="button"
+                    accessibilityHint="Edit missing debt information"
+                  >
+                    <MyText numberOfLines={1} className="text-sm font-bold text-my-black-dark underline">
+                      {d.name}
+                    </MyText>
+                  </Pressable>
+                  <View className="flex-[2] items-center">
+                    {d.interestRate != null ? (
+                      <MyText className="text-sm text-my-black-light">{d.interestRate}%</MyText>
+                    ) : (
+                      <InterestRateInput d={d} onSave={(debt, rate) => saveDebtInformation({ ...debt, interestRate: rate })} />
+                    )}
+                  </View>
+                  <MyText className="flex-[3] text-right text-sm font-bold text-my-red-dark">
+                    {d.total != null ? `$${d.total.toFixed(2)}` : "—"}
+                  </MyText>
+                </View>
+              );
+            }
+
             const cannotPayOff = d.paymentsLeft == null || d.payOffDate == null;
             const isTarget = d.id === effectiveSnowballTargetId;
             const isExpanded = expandedDebtId === d.id;
@@ -641,23 +627,23 @@ export default function Debt() {
                   } ${isExpanded ? "bg-my-white-dark/60" : ""}`}
                 >
                   <View className="flex-[4] pr-2">
-                    <View className="flex-row items-center gap-1">
-                      <MyText numberOfLines={1} className="text-sm font-bold text-my-black-dark shrink">
-                        {isTarget ? `❄️ ${d.name}` : d.name}
-                      </MyText>
-                      {cannotPayOff && (
-                        <Pressable
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            setPayoffWarningDebtId(d.id);
-                          }}
-                          hitSlop={8}
-                        >
-                          <Entypo name="warning" size={14} color="#ad0241" />
-                        </Pressable>
-                      )}
-                    </View>
-                    {d.payOffDate && <MyText className="text-[11px] text-my-black-light">Payoff: {d.payOffDate}</MyText>}
+                    <MyText numberOfLines={1} className="text-sm font-bold text-my-black-dark">
+                      {isTarget ? `❄️ ${d.name}` : d.name}
+                    </MyText>
+                    {cannotPayOff ? (
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          setPayoffWarningDebtId(d.id);
+                        }}
+                        accessibilityRole="button"
+                        hitSlop={8}
+                      >
+                        <MyText className="text-xs text-my-red-dark underline">Payoff unavailable</MyText>
+                      </Pressable>
+                    ) : (
+                      <MyText className="text-[11px] text-my-black-light">Payoff: {d.payOffDate}</MyText>
+                    )}
                   </View>
 
                   <MyText className="flex-[2] text-center text-sm text-my-black-light">
@@ -681,11 +667,9 @@ export default function Debt() {
           })}
         </View>
       ) : (
-        debtsMissingInfo.length === 0 && (
-          <View className="w-full rounded-md border-2 border-my-green-dark bg-my-green-light/20 p-4 items-center">
-            <MyText className="text-my-green-dark font-bold">No active debts!</MyText>
-          </View>
-        )
+        <View className="w-full rounded-md border-2 border-my-green-dark bg-my-green-light/20 p-4 items-center">
+          <MyText className="text-my-green-dark font-bold">No active debts!</MyText>
+        </View>
       )}
 
       {/* Paid Off Debts Card */}
@@ -693,7 +677,11 @@ export default function Debt() {
         <View className="w-full rounded-md border-2 border-my-green-dark overflow-hidden bg-white">
           <View className="bg-my-green-dark px-4 py-2 flex-row items-center justify-between">
             <MyText className="text-my-white-light text-base font-bold">Paid Off</MyText>
-            <MyText className="text-my-white-dark text-sm font-bold">Total: ${paidOffTotal.toFixed(2)}</MyText>
+            {paidOffTotal != null && (
+              <MyText className="text-my-white-dark text-sm font-bold">
+                {hasMissingOriginalTotals ? "Known total" : "Total"}: ${paidOffTotal.toFixed(2)}
+              </MyText>
+            )}
           </View>
           {paidOffDebts.map((d) => (
             <View
@@ -703,7 +691,9 @@ export default function Debt() {
               <MyText numberOfLines={1} className="text-my-black-dark flex-1 pr-2">
                 {d.name}
               </MyText>
-              <MyText className="text-my-green-dark font-bold">${(d.originalTotal ?? 0).toFixed(2)}</MyText>
+              <MyText className="text-my-green-dark font-bold">
+                {d.originalTotal != null ? `$${d.originalTotal.toFixed(2)}` : "—"}
+              </MyText>
             </View>
           ))}
         </View>
