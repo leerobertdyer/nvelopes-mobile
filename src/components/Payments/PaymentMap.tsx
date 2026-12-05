@@ -205,12 +205,6 @@ export default function PaymentMap({
             ) : null}
           </View>
 
-          <View className={`rounded px-1.5 py-0.5 mr-2 ${isPaid ? "bg-my-black-light/20" : "bg-my-red-dark/15"}`}>
-            <MyText className={`text-[9px] font-bold uppercase ${isPaid ? "text-my-black-light" : "text-my-red-dark"}`}>
-              {isPaid ? "Paid" : "Due"}
-            </MyText>
-          </View>
-
           <PaymentRowActions
             name={p.name}
             isPaid={showDirectPayToggle ? isPaid : undefined}
