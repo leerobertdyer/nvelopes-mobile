@@ -7,8 +7,7 @@ import { BIWEEKLY, MONTHLY, ONE_TIME, SPLIT, WEEKLY, YEARLY } from "../../consta
 import { deriveIsPaid, getEffectivePaymentAmount, removeVirtualIdPortion } from "../../util/util";
 import { MyText } from "../MyText";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
-import ActionButtonBar from "../Buttons/ActionButtonBar";
-import Btn from "../Buttons/Btn";
+import PaymentRowActions from "./PaymentRowActions";
 import {
   getNextOccurrenceForPaidUI,
   resolvePaymentForPaidToggle,
@@ -99,7 +98,6 @@ export default function PaymentMap({
 }: PaymentMapProps) {
   const { payments, payPeriodInterval, payDate } = useDatabase();
   const [view, setView] = useState<"CURRENT" | "ALL">("CURRENT");
-  const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
   const [payAheadPayment, setPayAheadPayment] = useState<Payment | null>(null);
   const { height: windowHeight } = useWindowDimensions();
   /** Reserve header, New Bill, compact tab bar, and horizontal padding. Bottom safe area is on App root. */
@@ -115,24 +113,12 @@ export default function PaymentMap({
     return { monthlyBills: monthly, upcomingOneTime: oneTime, yearlyBills: yearly };
   }, [payments]);
 
-  function toggleExpanded(p: Payment) {
-    setExpandedPaymentId((prev) => (prev === p.id ? null : p.id));
-  }
-
   const paidToggleContext =
     payDate && payPeriodInterval
       ? { payPeriodInterval, payDate, today: startOfDay(new Date()) }
       : undefined;
 
-  function RenderPayment({
-    p,
-    dueLabelFormat,
-    listView,
-  }: {
-    p: Payment;
-    dueLabelFormat?: "default" | "yearly" | "all";
-    listView: "CURRENT" | "ALL";
-  }) {
+  function RenderPayment({ p, listView }: { p: Payment; listView: "CURRENT" | "ALL" }) {
     const isOneTime = isOneTimePayment(p);
     const isSplitPayment = p.id.includes("-SPLIT-") || (p.type === "BILL" && p.recurring === true);
     const typeColor = isOneTime
@@ -143,7 +129,6 @@ export default function PaymentMap({
           ? "bg-my-blue-dark text-my-white-light"
           : "bg-my-green-dark text-my-white-light";
     const typeBadge = isOneTime ? "1X" : isSplitPayment ? "SPLIT" : p.type?.toUpperCase();
-    const isExpanded = expandedPaymentId === p.id;
     const storedPayment =
       listView === "ALL" || p.type === "DEBT"
         ? payments.find((pay) => pay.id === removeVirtualIdPortion(p))
@@ -173,11 +158,6 @@ export default function PaymentMap({
           : allBillsPaidState.caughtUpInHorizon
         : deriveIsPaid(paymentForToggle);
 
-    const dueLabel =
-      dueLabelFormat === "yearly" || dueLabelFormat === "all"
-        ? format(p.dueDate.toDate(), "MMM d")
-        : format(p.dueDate.toDate(), "EEE, MMM d");
-
     const allBillsSubtitle =
       listView === "ALL" && allBillsPaidState && !isOneTimePayment(p)
         ? allBillsPaidState.caughtUpInHorizon
@@ -187,20 +167,22 @@ export default function PaymentMap({
 
     const showMarkPaidDatesBtn =
       listView === "ALL" && storedPayment && paidToggleContext && supportsPayAhead(storedPayment);
-    const showToolbarPayToggle = listView === "CURRENT" || (listView === "ALL" && isOneTime);
+    const showDirectPayToggle = listView === "CURRENT" || (listView === "ALL" && isOneTime);
+    const amountForDisplay = storedDebt != null ? getEffectivePaymentAmount(storedDebt) : getEffectivePaymentAmount(p);
 
     return (
       <View key={p.id} className="w-full">
-        <Pressable
-          onPress={() => toggleExpanded(p)}
+        <View
           className={`flex-row items-center w-full px-3 py-3 border-t border-my-black-dark/15 ${
             isPaid ? "bg-my-white-dark/20" : "bg-my-white-base"
-          } ${isExpanded ? "bg-my-white-dark/40" : ""}`}
+          }`}
         >
           <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-my-white-light overflow-hidden">
-            <View className="h-2 bg-my-red-base" />
+            <MyText className="text-[9px] font-bold text-center text-my-white-light bg-my-red-base">
+              {format(p.dueDate.toDate(), "MMM").toUpperCase()}
+            </MyText>
             <View className="flex-1 items-center justify-center">
-              <MyText className="text-sm font-bold text-my-black-dark">{format(p.dueDate.toDate(), "do")}</MyText>
+              <MyText className="text-base font-bold text-my-black-dark">{format(p.dueDate.toDate(), "d")}</MyText>
             </View>
             <MyText className={`text-[9px] w-full text-center py-[1px] ${typeColor}`}>{typeBadge}</MyText>
           </View>
@@ -212,57 +194,39 @@ export default function PaymentMap({
             >
               {p.name}
             </MyText>
-            <MyText className="text-[11px] text-my-black-light mt-0.5">{dueLabel}</MyText>
+            <MyText className={`text-xs font-bold mt-0.5 ${isPaid ? "text-my-black-light" : "text-my-green-dark"}`}>
+              ${amountForDisplay.toFixed(2)}
+            </MyText>
+            {storedDebt?.total != null && (
+              <MyText className="text-[10px] text-my-black-light mt-0.5">{`$${storedDebt.total.toFixed(2)} remaining`}</MyText>
+            )}
             {allBillsSubtitle ? (
               <MyText className="text-[10px] text-my-black-light/80 mt-0.5">{allBillsSubtitle}</MyText>
             ) : null}
           </View>
 
-          <View className="items-end mr-2 shrink-0">
-            {storedDebt != null ? (
-              <>
-                <MyText
-                  className={`text-sm font-bold ${isPaid ? "text-my-black-light" : "text-my-green-dark"}`}
-                >{`$${getEffectivePaymentAmount(storedDebt).toFixed(2)}`}</MyText>
-                {storedDebt.total != null && (
-                  <MyText className="text-[10px] text-my-black-light">{`$${storedDebt.total.toFixed(2)} remaining`}</MyText>
-                )}
-              </>
-            ) : (
-              <MyText className={`text-sm font-bold ${isPaid ? "text-my-black-light" : "text-my-green-dark"}`}>
-                ${getEffectivePaymentAmount(p).toFixed(2)}
-              </MyText>
-            )}
-          </View>
-
-          <View className={`rounded px-1.5 py-0.5 mr-1 ${isPaid ? "bg-my-green-dark/25" : "bg-my-red-dark/15"}`}>
-            <MyText className={`text-[9px] font-bold uppercase ${isPaid ? "text-my-green-dark" : "text-my-red-dark"}`}>
+          <View className={`rounded px-1.5 py-0.5 mr-2 ${isPaid ? "bg-my-black-light/20" : "bg-my-red-dark/15"}`}>
+            <MyText className={`text-[9px] font-bold uppercase ${isPaid ? "text-my-black-light" : "text-my-red-dark"}`}>
               {isPaid ? "Paid" : "Due"}
             </MyText>
           </View>
 
-          <Entypo name={isExpanded ? "chevron-up" : "chevron-down"} size={18} color="#3d3d3d" />
-        </Pressable>
-        {isExpanded && (
-          <ActionButtonBar
-            variant="toolbar"
-            isPaid={showToolbarPayToggle ? isPaid : undefined}
-            onTogglePaid={showToolbarPayToggle ? () => handleUpdatePaid(paymentForToggle) : undefined}
+          <PaymentRowActions
+            name={p.name}
+            isPaid={showDirectPayToggle ? isPaid : undefined}
+            onTogglePaid={showDirectPayToggle ? () => handleUpdatePaid(paymentForToggle) : undefined}
             onEdit={() => handleEditBill(p)}
             onDelete={() => handleDeleteBill(p)}
             onExtra={storedDebt && (storedDebt.total ?? 0) > 0 ? () => handleExtraPayment(storedDebt) : undefined}
-            toolbarFooter={
-              showMarkPaidDatesBtn ? (
-                <Btn
-                  color="green"
-                  text="Mark paid dates"
-                  w="w-full"
-                  h="h-[2.5rem]"
-                  onPress={() => setPayAheadPayment(storedPayment!)}
-                />
-              ) : undefined
-            }
           />
+        </View>
+        {showMarkPaidDatesBtn && (
+          <Pressable
+            onPress={() => setPayAheadPayment(storedPayment!)}
+            className="w-full px-3 py-1.5 border-t border-my-black-dark/10 bg-my-white-light/70"
+          >
+            <MyText className="text-[11px] text-my-blue-dark underline text-center">Mark paid dates</MyText>
+          </Pressable>
         )}
       </View>
     );
@@ -276,12 +240,7 @@ export default function PaymentMap({
   const oneTimeSubtotal = `$${sumPaymentAmounts(upcomingOneTime).toFixed(2)}`;
   const yearlySubtotal = `$${sumPaymentAmounts(yearlyBills).toFixed(2)}/yr`;
 
-  function renderSectionList(
-    list: Payment[],
-    emptyMessage: string,
-    dueLabelFormat: "default" | "yearly" | "all",
-    listView: "CURRENT" | "ALL",
-  ) {
+  function renderSectionList(list: Payment[], emptyMessage: string, listView: "CURRENT" | "ALL") {
     if (list.length === 0) {
       return (
         <View className="py-4 px-4 items-center bg-my-white-light border-t border-my-black-dark/15">
@@ -289,9 +248,7 @@ export default function PaymentMap({
         </View>
       );
     }
-    return list.map((p) => (
-      <RenderPayment key={p.id} p={p} dueLabelFormat={dueLabelFormat} listView={listView} />
-    ));
+    return list.map((p) => <RenderPayment key={p.id} p={p} listView={listView} />);
   }
 
   return (
@@ -327,15 +284,15 @@ export default function PaymentMap({
         {view === "ALL" && (
           <View className="p-4 w-full">
             <BillSection title={`Upcoming one-time (${upcomingOneTime.length})`} summary={oneTimeSubtotal}>
-              {renderSectionList(upcomingOneTime, "No upcoming one-time payments.", "all", "ALL")}
+              {renderSectionList(upcomingOneTime, "No upcoming one-time payments.", "ALL")}
             </BillSection>
 
             <BillSection title={`Monthly (${monthlyBills.length})`} summary={monthlySubtotal} defaultOpen>
-              {renderSectionList(monthlyBills, "No recurring monthly bills or active debts.", "all", "ALL")}
+              {renderSectionList(monthlyBills, "No recurring monthly bills or active debts.", "ALL")}
             </BillSection>
 
             <BillSection title={`Yearly (${yearlyBills.length})`} summary={yearlySubtotal}>
-              {renderSectionList(yearlyBills, "No yearly bills.", "yearly", "ALL")}
+              {renderSectionList(yearlyBills, "No yearly bills.", "ALL")}
             </BillSection>
           </View>
         )}

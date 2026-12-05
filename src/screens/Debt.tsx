@@ -9,6 +9,7 @@ import Loading from "../components/Loading";
 import CongratsPaidOffModal from "../components/Payments/CongratsPaidOffModal";
 import ExtraPaymentModal from "../components/Payments/ExtraPaymentModal";
 import ActionButtonBar from "../components/Buttons/ActionButtonBar";
+import PaymentRowActions from "../components/Payments/PaymentRowActions";
 import PaymentForm from "../components/Forms/PaymentForm";
 import MoneyInput from "../components/Payments/MoneyInput";
 import Btn from "../components/Buttons/Btn";
@@ -107,7 +108,6 @@ export default function Debt() {
   const [extraMonthly, setExtraMonthly] = useState(0);
   const [showEditSnowball, setShowEditSnowball] = useState(false);
   const [showSnowballTarget, setShowSnowballTarget] = useState(false);
-  const [expandedDebtId, setExpandedDebtId] = useState<string | null>(null);
   const [debtPendingDelete, setDebtPendingDelete] = useState<Payment | null>(null);
   const [showDeletePayment, setShowDeletePayment] = useState(false);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -233,7 +233,6 @@ export default function Debt() {
     setPayments(updatedPayments);
     setShowDeletePayment(false);
     setDebtPendingDelete(null);
-    setExpandedDebtId(null);
     await editDatabaseWithTransaction({
       t: {
         id: createTransactionId(user),
@@ -277,10 +276,6 @@ export default function Debt() {
     }
   }
 
-  function toggleDebtExpanded(d: Payment) {
-    setExpandedDebtId((prev) => (prev === d.id ? null : d.id));
-  }
-
   function openDebtForm(d: Payment) {
     setPaymentToEdit(d);
     setShowPaymentForm(true);
@@ -295,7 +290,6 @@ export default function Debt() {
     if (!selectedDebtHadBalanceRef.current || updated.type !== "DEBT" || (updated.total ?? 0) > 0) return;
     selectedDebtHadBalanceRef.current = false;
     const updatedPayments = payments.map((p) => (p.id === updated.id ? updated : p));
-    setExpandedDebtId(null);
     setPendingPayoff({
       paidOffPayment: updated,
       paymentsAtPayoff: updatedPayments,
@@ -430,7 +424,6 @@ export default function Debt() {
         activeBudgetId,
       );
       Toast.show({ type: "success", text1: `${paidOffPayment.name} paid off!` });
-      setExpandedDebtId(null);
       setPendingPayoff({
         paidOffPayment,
         paymentsAtPayoff: updatedPayments,
@@ -582,17 +575,21 @@ export default function Debt() {
       {activeDebts.length > 0 ? (
         <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
           <View className="bg-my-blue-dark px-4 py-2 flex-row items-center">
-            <MyText className="flex-[4] text-my-white-light text-xs font-bold">Debt</MyText>
-            <MyText className="flex-[2] text-my-white-light text-xs font-bold text-center">APR</MyText>
-            <MyText className="flex-[3] text-my-white-light text-xs font-bold text-right">Remaining</MyText>
+            <MyText className="flex-1 text-my-white-light text-xs font-bold">Debt</MyText>
+            <MyText className="w-10 shrink-0 text-my-white-light text-xs font-bold text-center">APR</MyText>
+            <MyText className="w-16 shrink-0 text-my-white-light text-xs font-bold text-right">Remaining</MyText>
+            <View className="w-[5.75rem] shrink-0" />
           </View>
 
           {activeDebts.map((d) => {
             if (!debtHasAllValues(d)) {
               return (
-                <View key={d.id} className="flex-row items-center px-4 py-3 border-t border-my-black-dark/20 bg-my-red-light/40">
+                <View
+                  key={d.id}
+                  className="flex-row items-center px-4 py-3 border-t border-my-black-dark/20 bg-my-red-light/40"
+                >
                   <Pressable
-                    className="flex-[4] pr-2"
+                    className="flex-1 pr-2"
                     onPress={() => openDebtForm(d)}
                     accessibilityRole="button"
                     accessibilityHint="Edit missing debt information"
@@ -601,67 +598,60 @@ export default function Debt() {
                       {d.name}
                     </MyText>
                   </Pressable>
-                  <View className="flex-[2] items-center">
+                  <View className="w-10 shrink-0 items-center">
                     {d.interestRate != null ? (
                       <MyText className="text-sm text-my-black-light">{d.interestRate}%</MyText>
                     ) : (
                       <InterestRateInput d={d} onSave={(debt, rate) => saveDebtInformation({ ...debt, interestRate: rate })} />
                     )}
                   </View>
-                  <MyText className="flex-[3] text-right text-sm font-bold text-my-red-dark">
+                  <MyText className="w-16 shrink-0 text-right text-sm font-bold text-my-red-dark">
                     {d.total != null ? `$${d.total.toFixed(2)}` : "—"}
                   </MyText>
+                  <View className="w-[5.75rem] shrink-0" />
                 </View>
               );
             }
 
             const cannotPayOff = d.paymentsLeft == null || d.payOffDate == null;
             const isTarget = d.id === effectiveSnowballTargetId;
-            const isExpanded = expandedDebtId === d.id;
+            const isPaid = deriveIsPaid(resolvePaymentForPaidToggle(d, paymentsThisPeriod));
             return (
-              <View key={d.id}>
-                <Pressable
-                  onPress={() => toggleDebtExpanded(d)}
-                  className={`flex-row items-center px-4 py-3 border-t border-my-black-dark/20 ${
-                    isTarget ? "bg-my-blue-light/30" : "bg-my-white-dark/40"
-                  } ${isExpanded ? "bg-my-white-dark/60" : ""}`}
-                >
-                  <View className="flex-[4] pr-2">
-                    <MyText numberOfLines={1} className="text-sm font-bold text-my-black-dark">
-                      {isTarget ? `❄️ ${d.name}` : d.name}
-                    </MyText>
-                    {cannotPayOff ? (
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          setPayoffWarningDebtId(d.id);
-                        }}
-                        accessibilityRole="button"
-                        hitSlop={8}
-                      >
-                        <MyText className="text-xs text-my-red-dark underline">Payoff unavailable</MyText>
-                      </Pressable>
-                    ) : (
-                      <MyText className="text-[11px] text-my-black-light">Payoff: {d.payOffDate}</MyText>
-                    )}
-                  </View>
-
-                  <MyText className="flex-[2] text-center text-sm text-my-black-light">
-                    {d.interestRate != null ? `${d.interestRate}%` : "—"}
+              <View
+                key={d.id}
+                className={`flex-row items-center px-4 py-3 border-t border-my-black-dark/20 ${
+                  isTarget ? "bg-my-blue-light/30" : "bg-my-white-dark/40"
+                }`}
+              >
+                <View className="flex-1 min-w-0 pr-2">
+                  <MyText numberOfLines={1} className="text-sm font-bold text-my-black-dark">
+                    {isTarget ? `❄️ ${d.name}` : d.name}
                   </MyText>
+                  {cannotPayOff ? (
+                    <Pressable onPress={() => setPayoffWarningDebtId(d.id)} accessibilityRole="button" hitSlop={8}>
+                      <MyText className="text-xs text-my-red-dark underline">Payoff unavailable</MyText>
+                    </Pressable>
+                  ) : (
+                    <MyText className="text-[11px] text-my-black-light">Payoff: {d.payOffDate}</MyText>
+                  )}
+                </View>
 
-                  <MyText className="flex-[3] text-right text-sm font-bold text-my-red-dark">${(d.total ?? 0).toFixed(2)}</MyText>
-                </Pressable>
-                {isExpanded && (
-                  <ActionButtonBar
-                    variant="toolbar"
-                    isPaid={deriveIsPaid(resolvePaymentForPaidToggle(d, paymentsThisPeriod))}
-                    onTogglePaid={() => handleTogglePaid(d)}
-                    onEdit={() => openDebtForm(d)}
-                    onDelete={() => handleDeleteBill(d)}
-                    onExtra={(d.total ?? 0) > 0 ? () => handleExtraPayment(d) : undefined}
-                  />
-                )}
+                <MyText className="w-10 shrink-0 text-center text-sm text-my-black-light">
+                  {d.interestRate != null ? `${d.interestRate}%` : "—"}
+                </MyText>
+
+                <MyText className="w-16 shrink-0 text-right text-sm font-bold text-my-red-dark">
+                  ${(d.total ?? 0).toFixed(2)}
+                </MyText>
+
+                <PaymentRowActions
+                  name={d.name}
+                  isPaid={isPaid}
+                  onTogglePaid={() => handleTogglePaid(d)}
+                  onEdit={() => openDebtForm(d)}
+                  onDelete={() => handleDeleteBill(d)}
+                  onExtra={(d.total ?? 0) > 0 ? () => handleExtraPayment(d) : undefined}
+                />
               </View>
             );
           })}

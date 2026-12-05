@@ -70,8 +70,8 @@ export default function PayAheadSheet({
                       <MyText className="text-sm font-semibold text-my-black-dark">{format(due, "EEE, MMM d, yyyy")}</MyText>
                       <MyText className="text-xs text-my-black-light mt-0.5">${amount.toFixed(2)}</MyText>
                     </View>
-                    <View className={`rounded px-2 py-1 ${isPaid ? "bg-my-green-dark/25" : "bg-my-red-dark/15"}`}>
-                      <MyText className={`text-[10px] font-bold uppercase ${isPaid ? "text-my-green-dark" : "text-my-red-dark"}`}>
+                    <View className={`rounded px-2 py-1 ${isPaid ? "bg-my-black-light/20" : "bg-my-red-dark/15"}`}>
+                      <MyText className={`text-[10px] font-bold uppercase ${isPaid ? "text-my-black-light" : "text-my-red-dark"}`}>
                         {isPaid ? "Paid" : "Due"}
                       </MyText>
                     </View>
