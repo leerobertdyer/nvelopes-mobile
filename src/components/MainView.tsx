@@ -96,6 +96,7 @@ export default function MainView() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const hasPrunedOneTimeRef = useRef<string | null>(null);
   const onboardingAutoShownRef = useRef(false);
+  const showHeader = content !== "DEBT" && content !== "SETTINGS";
 
   useEffect(() => {
     onboardingAutoShownRef.current = false;
@@ -526,6 +527,14 @@ export default function MainView() {
     <>
       <View className="w-full flex-1 bg-my-white-light">
         {showLoading && <Loading text={loadingText} />}
+        {showHeader && (
+          <View className="w-full shrink-0">
+            <Header
+              handleAddCash={() => setIsAddingCash(true)}
+              handleSpendCash={() => setIsSpendingCash(true)}
+            />
+          </View>
+        )}
         <View className="flex-1 min-h-0 w-full items-center">
           <DraxProvider>
             <ScrollView
@@ -534,12 +543,8 @@ export default function MainView() {
               keyboardDismissMode="on-drag"
               keyboardShouldPersistTaps="handled"
             >
-            {content !== "DEBT" && content !== "SETTINGS" && (
+            {showHeader && (
               <>
-                <Header
-                  handleAddCash={() => setIsAddingCash(true)}
-                  handleSpendCash={() => setIsSpendingCash(true)}
-                />
                 <Spacer h={2} />
 
                 {!payDate && (
