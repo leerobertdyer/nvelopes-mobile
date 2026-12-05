@@ -13,7 +13,6 @@ import { editEnvelopes } from "../../firebase/editData";
 import BigEnvelope from "./BigEnvelope";
 import DraggableNvelope from "./DraggableNvelope";
 import Loading from "../Loading";
-import Btn from "../Buttons/Btn";
 import MainEnvelope from "./MainNvelope";
 import { useEnvelopeActions } from "../../hooks/useEnvelopeActions";
 import { MyText } from "../MyText";
@@ -26,7 +25,7 @@ const emptyEnvelope: Nvelope = {
   spent: 0,
 };
 
-export default function Nvelopes() {
+export default function Nvelopes({ isAdding, onCloseAdd }: { isAdding: boolean; onCloseAdd: () => void }) {
   const { envelopes, setEnvelopes } = useDatabase();
   const { activeBudgetId, budgets } = useBudget();
   const activeBudgetName = budgets.find((b) => b.id === activeBudgetId)?.name ?? "Budget";
@@ -34,7 +33,6 @@ export default function Nvelopes() {
     useEnvelopeActions();
 
   const [selectedEnvelopeId, setSelectedEnvelopeId] = useState<string | null>(null);
-  const [isAdding, setIsAdding] = useState(false);
 
   const selectedEnvelope = selectedEnvelopeId ? (envelopes.find((e) => e.id === selectedEnvelopeId) ?? null) : null;
 
@@ -45,7 +43,7 @@ export default function Nvelopes() {
 
   async function handleSaveNewEnvelope(n: Nvelope) {
     const ok = await saveNewEnvelope(n);
-    if (ok) setIsAdding(false);
+    if (ok) onCloseAdd();
   }
 
   const nvelopesTotal = envelopes.reduce((acc, n) => n.total - n.spent + acc, 0);
@@ -78,12 +76,9 @@ export default function Nvelopes() {
           />
         )}
       </View>
-      <View className="w-full items-center shrink-0 pt-2">
-        <Btn color="blue" text="New Nvelope" h="h-[2.5rem]" onPress={() => setIsAdding(true)} />
-      </View>
 
       {isAdding && (
-        <Modal onRequestClose={() => setIsAdding(false)}>
+        <Modal onRequestClose={onCloseAdd}>
           {loadingText ? (
             <Loading text={loadingText} asModal={false} />
           ) : (
@@ -91,7 +86,7 @@ export default function Nvelopes() {
               kind="addEnvelope"
               envelope={emptyEnvelope}
               handleSaveEnvelope={handleSaveNewEnvelope}
-              handleBack={() => setIsAdding(false)}
+              handleBack={onCloseAdd}
             />
           )}
         </Modal>

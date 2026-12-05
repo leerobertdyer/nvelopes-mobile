@@ -76,6 +76,7 @@ export default function MainView() {
   const [extraPaymentTarget, setExtraPaymentTarget] = useState<Payment | null>(null);
   const hadDebtBalanceBeforeExtraRef = useRef(false);
 
+  const [isAddingNvelope, setIsAddingNvelope] = useState(false);
   const [isAddingCash, setIsAddingCash] = useState(false);
   const [isSpendingCash, setIsSpendingCash] = useState(false);
   const [showBudgetWarning, setShowBudgetWarning] = useState(false);
@@ -559,7 +560,7 @@ export default function MainView() {
             )}
 
             {content === "NVELOPES" ? (
-              <NvelopesContainer />
+              <NvelopesContainer isAdding={isAddingNvelope} onCloseAdd={() => setIsAddingNvelope(false)} />
             ) : content === "BILLS" ? (
               <PaymentMap
                 paymentsThisPeriod={paymentsThisPeriod}
@@ -587,17 +588,21 @@ export default function MainView() {
           </DraxProvider>
         </View>
         <View className="w-full shrink-0">
-          {content === "BILLS" && (
+          {(content === "NVELOPES" || content === "BILLS") && (
             <View className="w-full items-center pt-2 pb-1 px-4 border-t-2 border-my-black-dark/15 bg-my-white-light">
-              <Btn
-                color="red"
-                text="New Bill"
-                h="h-[2.5rem]"
-                onPress={() => {
-                  setPaymentToEdit(null);
-                  setShowPaymentInputs(true);
-                }}
-              />
+              {content === "NVELOPES" ? (
+                <Btn color="blue" text="New Nvelope" h="h-[2.5rem]" onPress={() => setIsAddingNvelope(true)} />
+              ) : (
+                <Btn
+                  color="red"
+                  text="New Bill"
+                  h="h-[2.5rem]"
+                  onPress={() => {
+                    setPaymentToEdit(null);
+                    setShowPaymentInputs(true);
+                  }}
+                />
+              )}
             </View>
           )}
           <ContentSelector content={content} setContent={setContent} />
