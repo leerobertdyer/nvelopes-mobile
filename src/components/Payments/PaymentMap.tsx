@@ -174,7 +174,7 @@ export default function PaymentMap({
       <View key={p.id} className="w-full">
         <View
           className={`flex-row items-center w-full px-3 py-3 border-t border-my-black-dark/15 ${
-            isPaid ? "bg-my-white-dark/20" : "bg-my-white-base"
+            isPaid ? "bg-my-black-light/10" : "bg-my-white-light"
           }`}
         >
           <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-my-white-light overflow-hidden">

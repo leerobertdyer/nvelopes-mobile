@@ -63,7 +63,7 @@ export default function PayAheadSheet({
                     key={occurrence.id}
                     onPress={() => onTogglePaid(occurrence)}
                     className={`flex-row items-center justify-between px-4 py-3 border-t border-my-black-dark/15 ${
-                      isPaid ? "bg-my-white-dark/25" : "bg-my-white-base"
+                      isPaid ? "bg-my-black-light/10" : "bg-my-white-light"
                     }`}
                   >
                     <View>
