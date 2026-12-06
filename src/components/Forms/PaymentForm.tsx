@@ -31,6 +31,8 @@ interface IPaymentForm {
   onPaymentUpdated?: (payment: Payment) => void;
   /** Only shown (as a link under Cancel) when editing an existing payment. */
   onDelete?: () => void;
+  /** Only shown, for debts with a remaining balance, when editing. */
+  onExtraPayment?: () => void;
 }
 
 function getPaymentTypeFromPayment(p: Payment): PaymentTypeOption {
@@ -106,7 +108,14 @@ function ReviewRow({ label, value, onPress }: ReviewRowProps) {
   );
 }
 
-export default function PaymentForm({ paymentToEdit, user, handleBack, onPaymentUpdated, onDelete }: IPaymentForm) {
+export default function PaymentForm({
+  paymentToEdit,
+  user,
+  handleBack,
+  onPaymentUpdated,
+  onDelete,
+  onExtraPayment,
+}: IPaymentForm) {
   const { activeBudgetId } = useBudget();
   const { payPeriodInterval, payments, setPayments } = useDatabase();
 
@@ -533,6 +542,9 @@ export default function PaymentForm({ paymentToEdit, user, handleBack, onPayment
 
             <View className="gap-3 items-center w-full">
               <Btn color="gold" text="Save" w="w-full" onPress={handleSavePayment} disabled={!canSave} />
+              {paymentToEdit?.type === "DEBT" && (paymentToEdit.total ?? 0) > 0 && onExtraPayment && (
+                <Btn color="blue" text="Make extra payment" w="w-full" onPress={onExtraPayment} />
+              )}
               <Btn color="red" text="Cancel" w="w-full" onPress={handleBack} />
               {paymentToEdit && onDelete && (
                 <Pressable onPress={onDelete} hitSlop={8} className="py-2">

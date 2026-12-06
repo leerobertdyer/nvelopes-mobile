@@ -143,7 +143,9 @@ function buildVirtualOccurrence(payment: Payment, occurrenceDate: Date): Payment
 function getMonthlyStyleOccurrencesInRange(payment: Payment, rangeStart: Date, rangeEnd: Date): Payment[] {
   const anchor = payment.dueDate.toDate();
   const dayOfMonth = anchor.getDate();
-  const start = startOfDay(rangeStart);
+  // Include the whole current month, not just from today onward, so a monthly bill whose due day
+  // already passed this month (but is still unpaid) still shows up instead of silently disappearing.
+  const start = startOfMonth(startOfDay(rangeStart));
   const end = startOfDay(rangeEnd);
   const occurrences: Payment[] = [];
   let cursor = startOfMonth(start);

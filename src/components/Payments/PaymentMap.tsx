@@ -18,7 +18,6 @@ import PayAheadSheet from "./PayAheadSheet";
 interface PaymentMapProps {
   handleUpdatePaid: (payment: Payment) => void;
   handleEditBill: (payment: Payment) => void;
-  handleExtraPayment: (payment: Payment) => void;
   paymentsThisPeriod: Payment[];
 }
 
@@ -94,7 +93,6 @@ function BillSection({
 export default function PaymentMap({
   handleEditBill,
   handleUpdatePaid,
-  handleExtraPayment,
   paymentsThisPeriod,
 }: PaymentMapProps) {
   const { payments, payPeriodInterval, payDate } = useDatabase();
@@ -208,8 +206,8 @@ export default function PaymentMap({
           : `Next due ${format(allBillsPaidState.occurrence.dueDate.toDate(), "MMM d")}`
         : null;
 
-    const showMarkPaidDatesBtn =
-      listView === "ALL" && storedPayment && paidToggleContext && supportsPayAhead(storedPayment);
+    const showMarkPaidDatesIcon =
+      listView === "ALL" && !isOneTime && storedPayment && paidToggleContext && supportsPayAhead(storedPayment);
     const showDirectPayToggle = listView === "CURRENT" || (listView === "ALL" && isOneTime);
     const amountForDisplay = storedDebt != null ? getEffectivePaymentAmount(storedDebt) : getEffectivePaymentAmount(p);
 
@@ -239,20 +237,12 @@ export default function PaymentMap({
             ) : null}
           </View>
 
-          {showMarkPaidDatesBtn && (
-            <Pressable
-              onPress={() => setPayAheadPayment(storedPayment!)}
-              className="mr-4"
-            >
-              <MyText className="text-[11px] text-my-blue-dark underline text-center">Mark paid dates</MyText>
-            </Pressable>
-          )}
           <PaymentRowActions
             name={p.name}
-            isPaid={showDirectPayToggle ? isPaid : undefined}
+            isPaid={showDirectPayToggle || showMarkPaidDatesIcon ? isPaid : undefined}
             onTogglePaid={showDirectPayToggle ? () => handleUpdatePaid(paymentForToggle) : undefined}
+            onOpenPaidDates={showMarkPaidDatesIcon ? () => setPayAheadPayment(storedPayment!) : undefined}
             onEdit={() => handleEditBill(p)}
-            onExtra={storedDebt && (storedDebt.total ?? 0) > 0 ? () => handleExtraPayment(storedDebt) : undefined}
           />
         </View>
       </View>
@@ -292,13 +282,11 @@ export default function PaymentMap({
           </BillSection>
         )}
 
-        <BillSection
-          title={`Monthly (${monthlyUnpaid.length})`}
-          summary={monthlySubtotal}
-          defaultOpen={isMonthlyPayPeriod}
-        >
-          {renderSectionList(monthlyItems, "No recurring monthly bills or active debts.")}
-        </BillSection>
+        {isMonthlyPayPeriod && (
+          <BillSection title={`Monthly (${monthlyUnpaid.length})`} summary={monthlySubtotal} defaultOpen>
+            {renderSectionList(monthlyItems, "No recurring monthly bills or active debts.")}
+          </BillSection>
+        )}
 
         <BillSection title={`Upcoming one-time (${oneTimeUnpaid.length})`} summary={oneTimeSubtotal} defaultOpen={false}>
           {renderSectionList(oneTimeItems, "No upcoming one-time payments.")}

@@ -482,6 +482,15 @@ export default function MainView() {
           setShowPaymentInputs(false);
           setShowDeletePayment(true);
         }}
+        onExtraPayment={
+          paymentToEdit
+            ? () => {
+                const stored = payments.find((p) => p.id === removeVirtualIdPortion(paymentToEdit)) ?? paymentToEdit;
+                setShowPaymentInputs(false);
+                handleExtraPayment(stored);
+              }
+            : undefined
+        }
       />
     );
   }
@@ -576,7 +585,6 @@ export default function MainView() {
                 paymentsThisPeriod={paymentsThisPeriod}
                 handleUpdatePaid={handleUpdatePaid}
                 handleEditBill={handleEditPayment}
-                handleExtraPayment={handleExtraPayment}
               />
             ) : content === "DEBT" ? (
               <Debt />
