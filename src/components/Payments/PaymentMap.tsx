@@ -148,8 +148,13 @@ export default function PaymentMap({
   );
   const dueThisPeriodPaidDeduped = dueThisPeriodPaid.filter((p) => !alreadyPaidIds.has(removeVirtualIdPortion(p)));
 
+  // A bill already actionable in "Due this period" shouldn't also show (unpaid, looking contradictory)
+  // under Monthly — Monthly becomes "everything else recurring" once Due This Period is showing.
+  const dueThisPeriodIds = new Set(dueThisPeriodUnpaid.map((p) => removeVirtualIdPortion(p)));
+  const monthlyUnpaidOther = monthlyUnpaid.filter((p) => !dueThisPeriodIds.has(removeVirtualIdPortion(p)));
+
   const dueThisPeriodItems: SectionItem[] = dueThisPeriodUnpaid.map((payment) => ({ payment, listView: "CURRENT" }));
-  const monthlyItems: SectionItem[] = monthlyUnpaid.map((payment) => ({ payment, listView: "ALL" }));
+  const monthlyItems: SectionItem[] = monthlyUnpaidOther.map((payment) => ({ payment, listView: "ALL" }));
   const yearlyItems: SectionItem[] = yearlyUnpaid.map((payment) => ({ payment, listView: "ALL" }));
   const oneTimeItems: SectionItem[] = oneTimeUnpaid.map((payment) => ({ payment, listView: "ALL" }));
   const paidBillsItems: SectionItem[] = [
@@ -253,7 +258,8 @@ export default function PaymentMap({
     .reduce((acc, p) => getEffectivePaymentAmount(p) + acc, 0)
     .toFixed(2)}`;
 
-  const monthlySubtotal = `$${sumPaymentAmounts(monthlyUnpaid).toFixed(2)}/mo`;
+  const monthlySubtotal = `$${sumPaymentAmounts(monthlyUnpaidOther).toFixed(2)}/mo`;
+  const monthlyTitle = isMonthlyPayPeriod ? "Monthly" : "Other monthly";
   const oneTimeSubtotal = `$${sumPaymentAmounts(oneTimeUnpaid).toFixed(2)}`;
   const yearlySubtotal = `$${sumPaymentAmounts(yearlyUnpaid).toFixed(2)}/yr`;
   const paidBillsSummary = `${paidBillsItems.length} item${paidBillsItems.length === 1 ? "" : "s"}`;
@@ -282,11 +288,13 @@ export default function PaymentMap({
           </BillSection>
         )}
 
-        {isMonthlyPayPeriod && (
-          <BillSection title={`Monthly (${monthlyUnpaid.length})`} summary={monthlySubtotal} defaultOpen>
-            {renderSectionList(monthlyItems, "No recurring monthly bills or active debts.")}
-          </BillSection>
-        )}
+        <BillSection
+          title={`${monthlyTitle} (${monthlyUnpaidOther.length})`}
+          summary={monthlySubtotal}
+          defaultOpen={isMonthlyPayPeriod}
+        >
+          {renderSectionList(monthlyItems, "No recurring monthly bills or active debts.")}
+        </BillSection>
 
         <BillSection title={`Upcoming one-time (${oneTimeUnpaid.length})`} summary={oneTimeSubtotal} defaultOpen={false}>
           {renderSectionList(oneTimeItems, "No upcoming one-time payments.")}
