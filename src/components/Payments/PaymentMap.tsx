@@ -1,5 +1,5 @@
 import { format, isBefore, startOfDay } from "date-fns";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Entypo from "@expo/vector-icons/Entypo";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { Payment } from "../../types";
@@ -18,10 +18,12 @@ import PayAheadSheet from "./PayAheadSheet";
 interface PaymentMapProps {
   handleUpdatePaid: (payment: Payment) => void;
   handleEditBill: (payment: Payment) => void;
-  handleDeleteBill: (payment: Payment) => void;
   handleExtraPayment: (payment: Payment) => void;
   paymentsThisPeriod: Payment[];
 }
+
+/** A payment tagged with which paid-toggle semantics its row should use. */
+type SectionItem = { payment: Payment; listView: "CURRENT" | "ALL" };
 
 function isPaidOffDebt(p: Payment) {
   return p.type === "DEBT" && typeof p.total === "number" && p.total <= 0;
@@ -92,31 +94,72 @@ function BillSection({
 export default function PaymentMap({
   handleEditBill,
   handleUpdatePaid,
-  handleDeleteBill,
   handleExtraPayment,
   paymentsThisPeriod,
 }: PaymentMapProps) {
   const { payments, payPeriodInterval, payDate } = useDatabase();
-  const [view, setView] = useState<"CURRENT" | "ALL">("CURRENT");
   const [payAheadPayment, setPayAheadPayment] = useState<Payment | null>(null);
   const { height: windowHeight } = useWindowDimensions();
-  /** Reserve header, New Bill, compact tab bar, and horizontal padding. Bottom safe area is on App root. */
-  const paymentsListMaxHeight = Math.max(220, windowHeight - 300);
+  /** Reserve header, New Bill, and horizontal padding. Bottom safe area is on App root. */
+  const paymentsListMaxHeight = Math.max(220, windowHeight - 260);
 
-  const { monthlyBills, upcomingOneTime, yearlyBills } = useMemo(() => {
-    const today = startOfDay(new Date());
-    const monthly = payments.filter(isMonthlyBucketPayment).sort(sortByDayOfMonth);
-    const oneTime = payments
-      .filter((p) => isOneTimePayment(p) && !deriveIsPaid(p) && !isBefore(startOfDay(p.dueDate.toDate()), today))
-      .sort(sortByDueDate);
-    const yearly = payments.filter((p) => p.interval === YEARLY && !isPaidOffDebt(p)).sort(sortYearly);
-    return { monthlyBills: monthly, upcomingOneTime: oneTime, yearlyBills: yearly };
-  }, [payments]);
+  const today = startOfDay(new Date());
+  const monthlyBillsRaw = payments.filter(isMonthlyBucketPayment).sort(sortByDayOfMonth);
+  const oneTimeRaw = payments
+    .filter((p) => isOneTimePayment(p) && !isBefore(startOfDay(p.dueDate.toDate()), today))
+    .sort(sortByDueDate);
+  const yearlyBillsRaw = payments.filter((p) => p.interval === YEARLY && !isPaidOffDebt(p)).sort(sortYearly);
 
   const paidToggleContext =
     payDate && payPeriodInterval
       ? { payPeriodInterval, payDate, today: startOfDay(new Date()) }
       : undefined;
+
+  /** "Caught up" paid semantics used for the Monthly/Yearly/One-Time reference buckets (same as the old "All Bills" tab). */
+  function isCaughtUp(storedPayment: Payment): boolean {
+    if (isOneTimePayment(storedPayment)) return deriveIsPaid(storedPayment);
+    if (!paidToggleContext) return deriveIsPaid(storedPayment);
+    return getNextOccurrenceForPaidUI(storedPayment, paidToggleContext.payPeriodInterval, paidToggleContext.payDate, {
+      today: paidToggleContext.today,
+    }).caughtUpInHorizon;
+  }
+
+  const monthlyUnpaid = monthlyBillsRaw.filter((p) => !isCaughtUp(p));
+  const monthlyPaid = monthlyBillsRaw.filter((p) => isCaughtUp(p));
+  const yearlyUnpaid = yearlyBillsRaw.filter((p) => !isCaughtUp(p));
+  const yearlyPaid = yearlyBillsRaw.filter((p) => isCaughtUp(p));
+  const oneTimeUnpaid = oneTimeRaw.filter((p) => !isCaughtUp(p));
+  const oneTimePaid = oneTimeRaw.filter((p) => isCaughtUp(p));
+
+  const isMonthlyPayPeriod = payPeriodInterval === MONTHLY;
+
+  // When the pay period itself is monthly, "Due this period" and "Monthly" are the same bills,
+  // so we rely on Monthly alone (opened by default) instead of showing both.
+  const dueThisPeriodRaw = isMonthlyPayPeriod ? [] : paymentsThisPeriod.filter((p) => !isOneTimePayment(p));
+  const dueThisPeriodUnpaid: Payment[] = [];
+  const dueThisPeriodPaid: Payment[] = [];
+  for (const p of dueThisPeriodRaw) {
+    const resolved = resolvePaymentForPaidToggle(p, paymentsThisPeriod, paidToggleContext);
+    (deriveIsPaid(resolved) ? dueThisPeriodPaid : dueThisPeriodUnpaid).push(p);
+  }
+
+  // A bill already counted as paid via the Monthly/Yearly/One-Time "caught up" check shouldn't also
+  // show a second time via its current-period occurrence.
+  const alreadyPaidIds = new Set(
+    [...monthlyPaid, ...yearlyPaid, ...oneTimePaid].map((p) => removeVirtualIdPortion(p)),
+  );
+  const dueThisPeriodPaidDeduped = dueThisPeriodPaid.filter((p) => !alreadyPaidIds.has(removeVirtualIdPortion(p)));
+
+  const dueThisPeriodItems: SectionItem[] = dueThisPeriodUnpaid.map((payment) => ({ payment, listView: "CURRENT" }));
+  const monthlyItems: SectionItem[] = monthlyUnpaid.map((payment) => ({ payment, listView: "ALL" }));
+  const yearlyItems: SectionItem[] = yearlyUnpaid.map((payment) => ({ payment, listView: "ALL" }));
+  const oneTimeItems: SectionItem[] = oneTimeUnpaid.map((payment) => ({ payment, listView: "ALL" }));
+  const paidBillsItems: SectionItem[] = [
+    ...dueThisPeriodPaidDeduped.map((payment) => ({ payment, listView: "CURRENT" as const })),
+    ...oneTimePaid.map((payment) => ({ payment, listView: "ALL" as const })),
+    ...monthlyPaid.map((payment) => ({ payment, listView: "ALL" as const })),
+    ...yearlyPaid.map((payment) => ({ payment, listView: "ALL" as const })),
+  ];
 
   function RenderPayment({ p, listView }: { p: Payment; listView: "CURRENT" | "ALL" }) {
     const isOneTime = isOneTimePayment(p);
@@ -172,11 +215,7 @@ export default function PaymentMap({
 
     return (
       <View key={p.id} className="w-full">
-        <View
-          className={`flex-row items-center w-full px-3 py-3 border-t border-my-black-dark/15 ${
-            isPaid ? "bg-my-black-light/10" : "bg-my-white-light"
-          }`}
-        >
+        <View className="flex-row items-center w-full px-3 py-3 border-t border-my-black-dark/15 bg-my-white-light">
           <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-my-white-light overflow-hidden">
             <MyText className="text-[9px] font-bold text-center text-my-white-light bg-my-red-base">
               {format(p.dueDate.toDate(), "MMM").toUpperCase()}
@@ -188,15 +227,10 @@ export default function PaymentMap({
           </View>
 
           <View className="flex-1 min-w-0 px-3">
-            <MyText
-              numberOfLines={1}
-              className={`text-sm font-semibold ${isPaid ? "text-my-black-light" : "text-my-black-dark"}`}
-            >
+            <MyText numberOfLines={1} className="text-sm font-semibold text-my-black-dark">
               {p.name}
             </MyText>
-            <MyText className={`text-xs font-bold mt-0.5 ${isPaid ? "text-my-black-light" : "text-my-green-dark"}`}>
-              ${amountForDisplay.toFixed(2)}
-            </MyText>
+            <MyText className="text-xs font-bold mt-0.5 text-my-green-dark">${amountForDisplay.toFixed(2)}</MyText>
             {storedDebt?.total != null && (
               <MyText className="text-[10px] text-my-black-light mt-0.5">{`$${storedDebt.total.toFixed(2)} remaining`}</MyText>
             )}
@@ -210,7 +244,6 @@ export default function PaymentMap({
             isPaid={showDirectPayToggle ? isPaid : undefined}
             onTogglePaid={showDirectPayToggle ? () => handleUpdatePaid(paymentForToggle) : undefined}
             onEdit={() => handleEditBill(p)}
-            onDelete={() => handleDeleteBill(p)}
             onExtra={storedDebt && (storedDebt.total ?? 0) > 0 ? () => handleExtraPayment(storedDebt) : undefined}
           />
         </View>
@@ -226,70 +259,54 @@ export default function PaymentMap({
     );
   }
 
-  const currentPaymentsTotal = `$${paymentsThisPeriod
-    .reduce((acc, p) => (deriveIsPaid(p) ? acc : getEffectivePaymentAmount(p) + acc), 0)
+  const currentPaymentsTotal = `$${dueThisPeriodUnpaid
+    .reduce((acc, p) => getEffectivePaymentAmount(p) + acc, 0)
     .toFixed(2)}`;
 
-  const monthlySubtotal = `$${sumPaymentAmounts(monthlyBills).toFixed(2)}/mo`;
-  const oneTimeSubtotal = `$${sumPaymentAmounts(upcomingOneTime).toFixed(2)}`;
-  const yearlySubtotal = `$${sumPaymentAmounts(yearlyBills).toFixed(2)}/yr`;
+  const monthlySubtotal = `$${sumPaymentAmounts(monthlyUnpaid).toFixed(2)}/mo`;
+  const oneTimeSubtotal = `$${sumPaymentAmounts(oneTimeUnpaid).toFixed(2)}`;
+  const yearlySubtotal = `$${sumPaymentAmounts(yearlyUnpaid).toFixed(2)}/yr`;
+  const paidBillsSummary = `${paidBillsItems.length} item${paidBillsItems.length === 1 ? "" : "s"}`;
 
-  function renderSectionList(list: Payment[], emptyMessage: string, listView: "CURRENT" | "ALL") {
-    if (list.length === 0) {
+  function renderSectionList(items: SectionItem[], emptyMessage: string) {
+    if (items.length === 0) {
       return (
         <View className="py-4 px-4 items-center bg-my-white-light border-t border-my-black-dark/15">
           <MyText className="text-my-black-light text-sm text-center">{emptyMessage}</MyText>
         </View>
       );
     }
-    return list.map((p) => <RenderPayment key={p.id} p={p} listView={listView} />);
+    return items.map(({ payment, listView }) => <RenderPayment key={payment.id} p={payment} listView={listView} />);
   }
 
   return (
     <View className="h-fit w-full mb-2">
-      <View className="w-full flex-row items-center border-y-2 bg-my-white-base">
-        <Pressable className="w-1/2" onPress={() => setView("CURRENT")}>
-          <MyText className={`text-center px-4 py-2 w-full ${view === "CURRENT" && "bg-my-white-dark"}`}>This Period</MyText>
-        </Pressable>
-        <View className="w-[1px] h-full bg-black" />
-        <Pressable className="w-1/2" onPress={() => setView("ALL")}>
-          <MyText className={`px-8 py-2 text-center ${view === "ALL" && "bg-my-white-dark"}`}>All Bills</MyText>
-        </Pressable>
-      </View>
-      <ScrollView style={{ maxHeight: paymentsListMaxHeight }} contentContainerClassName="pb-4" nestedScrollEnabled>
-        {view === "CURRENT" && (
-          <View className="p-4 w-full">
-            <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
-              <View className="w-full bg-my-green-dark px-3 py-2.5 flex-row items-center justify-between">
-                <MyText className="text-my-white-light text-sm font-bold">Due this period</MyText>
-                <MyText className="text-my-white-light text-sm font-bold">{currentPaymentsTotal} left</MyText>
-              </View>
-              {paymentsThisPeriod.length === 0 ? (
-                <View className="py-6 px-4 items-center bg-my-white-light">
-                  <MyText className="text-my-black-light text-sm text-center">No payments due in this period.</MyText>
-                </View>
-              ) : (
-                paymentsThisPeriod.map((p) => <RenderPayment key={p.id} p={p} listView="CURRENT" />)
-              )}
-            </View>
-          </View>
+      <ScrollView style={{ maxHeight: paymentsListMaxHeight }} contentContainerClassName="p-4 pb-4" nestedScrollEnabled>
+        <BillSection title={`Paid Bills (${paidBillsItems.length})`} summary={paidBillsSummary} defaultOpen={false}>
+          {renderSectionList(paidBillsItems, "No paid bills yet.")}
+        </BillSection>
+
+        <BillSection title={`Upcoming one-time (${oneTimeUnpaid.length})`} summary={oneTimeSubtotal} defaultOpen={false}>
+          {renderSectionList(oneTimeItems, "No upcoming one-time payments.")}
+        </BillSection>
+
+        {!isMonthlyPayPeriod && (
+          <BillSection title={`Due this period (${dueThisPeriodUnpaid.length})`} summary={currentPaymentsTotal} defaultOpen>
+            {renderSectionList(dueThisPeriodItems, "No payments due in this period.")}
+          </BillSection>
         )}
 
-        {view === "ALL" && (
-          <View className="p-4 w-full">
-            <BillSection title={`Upcoming one-time (${upcomingOneTime.length})`} summary={oneTimeSubtotal}>
-              {renderSectionList(upcomingOneTime, "No upcoming one-time payments.", "ALL")}
-            </BillSection>
+        <BillSection
+          title={`Monthly (${monthlyUnpaid.length})`}
+          summary={monthlySubtotal}
+          defaultOpen={isMonthlyPayPeriod}
+        >
+          {renderSectionList(monthlyItems, "No recurring monthly bills or active debts.")}
+        </BillSection>
 
-            <BillSection title={`Monthly (${monthlyBills.length})`} summary={monthlySubtotal} defaultOpen>
-              {renderSectionList(monthlyBills, "No recurring monthly bills or active debts.", "ALL")}
-            </BillSection>
-
-            <BillSection title={`Yearly (${yearlyBills.length})`} summary={yearlySubtotal}>
-              {renderSectionList(yearlyBills, "No yearly bills.", "ALL")}
-            </BillSection>
-          </View>
-        )}
+        <BillSection title={`Yearly (${yearlyUnpaid.length})`} summary={yearlySubtotal} defaultOpen={false}>
+          {renderSectionList(yearlyItems, "No yearly bills.")}
+        </BillSection>
       </ScrollView>
 
       {payDate && payPeriodInterval && (

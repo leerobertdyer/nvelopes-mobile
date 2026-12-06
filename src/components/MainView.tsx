@@ -155,11 +155,6 @@ export default function MainView() {
     setShowPaymentInputs(true);
   }
 
-  function handleDeleteBill(p: Payment) {
-    setPaymentToEdit(p);
-    setShowDeletePayment(true);
-  }
-
   function handleExtraPayment(p: Payment) {
     hadDebtBalanceBeforeExtraRef.current = p.type === "DEBT" && (p.total ?? 0) > 0;
     setExtraPaymentTarget(p);
@@ -478,7 +473,17 @@ export default function MainView() {
   }
 
   if (showPaymentInputs && user) {
-    return <PaymentForm paymentToEdit={paymentToEdit} user={user} handleBack={resetPaymentState} />;
+    return (
+      <PaymentForm
+        paymentToEdit={paymentToEdit}
+        user={user}
+        handleBack={resetPaymentState}
+        onDelete={() => {
+          setShowPaymentInputs(false);
+          setShowDeletePayment(true);
+        }}
+      />
+    );
   }
 
   if (showBudgetWarning) {
@@ -571,7 +576,6 @@ export default function MainView() {
                 paymentsThisPeriod={paymentsThisPeriod}
                 handleUpdatePaid={handleUpdatePaid}
                 handleEditBill={handleEditPayment}
-                handleDeleteBill={handleDeleteBill}
                 handleExtraPayment={handleExtraPayment}
               />
             ) : content === "DEBT" ? (

@@ -649,7 +649,6 @@ export default function Debt() {
                   isPaid={isPaid}
                   onTogglePaid={() => handleTogglePaid(d)}
                   onEdit={() => openDebtForm(d)}
-                  onDelete={() => handleDeleteBill(d)}
                   onExtra={(d.total ?? 0) > 0 ? () => handleExtraPayment(d) : undefined}
                 />
               </View>
@@ -767,6 +766,10 @@ export default function Debt() {
             handleBack={() => {
               setShowPaymentForm(false);
               setPaymentToEdit(null);
+            }}
+            onDelete={() => {
+              setShowPaymentForm(false);
+              handleDeleteBill(paymentToEdit);
             }}
           />
         </Modal>
