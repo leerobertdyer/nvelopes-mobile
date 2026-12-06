@@ -216,7 +216,7 @@ export default function PaymentMap({
     return (
       <View key={p.id} className="w-full">
         <View className="flex-row items-center w-full px-3 py-3 border-t border-my-black-dark/15 bg-my-white-light">
-          <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-my-white-light overflow-hidden">
+          <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-white overflow-hidden">
             <MyText className="text-[9px] font-bold text-center text-my-white-light bg-my-red-base">
               {format(p.dueDate.toDate(), "MMM").toUpperCase()}
             </MyText>
@@ -239,6 +239,14 @@ export default function PaymentMap({
             ) : null}
           </View>
 
+          {showMarkPaidDatesBtn && (
+            <Pressable
+              onPress={() => setPayAheadPayment(storedPayment!)}
+              className="mr-4"
+            >
+              <MyText className="text-[11px] text-my-blue-dark underline text-center">Mark paid dates</MyText>
+            </Pressable>
+          )}
           <PaymentRowActions
             name={p.name}
             isPaid={showDirectPayToggle ? isPaid : undefined}
@@ -247,14 +255,6 @@ export default function PaymentMap({
             onExtra={storedDebt && (storedDebt.total ?? 0) > 0 ? () => handleExtraPayment(storedDebt) : undefined}
           />
         </View>
-        {showMarkPaidDatesBtn && (
-          <Pressable
-            onPress={() => setPayAheadPayment(storedPayment!)}
-            className="w-full px-3 py-1.5 border-t border-my-black-dark/10 bg-my-white-light/70"
-          >
-            <MyText className="text-[11px] text-my-blue-dark underline text-center">Mark paid dates</MyText>
-          </Pressable>
-        )}
       </View>
     );
   }
@@ -286,10 +286,6 @@ export default function PaymentMap({
           {renderSectionList(paidBillsItems, "No paid bills yet.")}
         </BillSection>
 
-        <BillSection title={`Upcoming one-time (${oneTimeUnpaid.length})`} summary={oneTimeSubtotal} defaultOpen={false}>
-          {renderSectionList(oneTimeItems, "No upcoming one-time payments.")}
-        </BillSection>
-
         {!isMonthlyPayPeriod && (
           <BillSection title={`Due this period (${dueThisPeriodUnpaid.length})`} summary={currentPaymentsTotal} defaultOpen>
             {renderSectionList(dueThisPeriodItems, "No payments due in this period.")}
@@ -302,6 +298,10 @@ export default function PaymentMap({
           defaultOpen={isMonthlyPayPeriod}
         >
           {renderSectionList(monthlyItems, "No recurring monthly bills or active debts.")}
+        </BillSection>
+
+        <BillSection title={`Upcoming one-time (${oneTimeUnpaid.length})`} summary={oneTimeSubtotal} defaultOpen={false}>
+          {renderSectionList(oneTimeItems, "No upcoming one-time payments.")}
         </BillSection>
 
         <BillSection title={`Yearly (${yearlyUnpaid.length})`} summary={yearlySubtotal} defaultOpen={false}>

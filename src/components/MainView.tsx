@@ -540,7 +540,7 @@ export default function MainView() {
             />
           </View>
         )}
-        <View className="flex-1 min-h-0 w-full items-center">
+        <View className="flex-1 min-h-0 w-full bg-whiteitems-center">
           <DraxProvider>
             <ScrollView
               className="w-full flex-1"
