@@ -1,7 +1,7 @@
 import { format, isBefore, startOfDay } from "date-fns";
 import { useState, type ReactNode } from "react";
 import Entypo from "@expo/vector-icons/Entypo";
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Payment } from "../../types";
 import { BIWEEKLY, MONTHLY, ONE_TIME, SPLIT, WEEKLY, YEARLY } from "../../constants";
 import { deriveIsPaid, getEffectivePaymentAmount, removeVirtualIdPortion } from "../../util/util";
@@ -90,18 +90,6 @@ function BillSection({
   );
 }
 
-function BillGroup({ label, summary, children }: { label: string; summary: string; children: ReactNode }) {
-  return (
-    <View className="w-full">
-      <View className="flex-row items-center justify-between px-3 py-1.5 bg-my-white-dark/40 border-t border-my-black-dark/15">
-        <MyText className="text-[11px] font-bold uppercase text-my-black-light">{label}</MyText>
-        <MyText className="text-[11px] font-bold text-my-black-light">{summary}</MyText>
-      </View>
-      {children}
-    </View>
-  );
-}
-
 export default function PaymentMap({
   handleEditBill,
   handleUpdatePaid,
@@ -109,9 +97,6 @@ export default function PaymentMap({
 }: PaymentMapProps) {
   const { payments, payPeriodInterval, payDate } = useDatabase();
   const [payAheadPayment, setPayAheadPayment] = useState<Payment | null>(null);
-  const { height: windowHeight } = useWindowDimensions();
-  /** Reserve header, New Bill, and horizontal padding. Bottom safe area is on App root. */
-  const paymentsListMaxHeight = Math.max(220, windowHeight - 260);
 
   const today = startOfDay(new Date());
   const monthlyBillsRaw = payments.filter(isMonthlyBucketPayment).sort(sortByDayOfMonth);
@@ -125,18 +110,23 @@ export default function PaymentMap({
       ? { payPeriodInterval, payDate, today: startOfDay(new Date()) }
       : undefined;
 
+  function isPaidThisPeriod(p: Payment): boolean {
+    return deriveIsPaid(resolvePaymentForPaidToggle(p, paymentsThisPeriod, paidToggleContext));
+  }
+
+  // Unpaid first so what's due is at the top; paid bills sink but stay visible.
   const thisPeriodItems: SectionItem[] = [...paymentsThisPeriod]
-    .sort(sortByDueDate)
+    .sort((a, b) => Number(isPaidThisPeriod(a)) - Number(isPaidThisPeriod(b)) || sortByDueDate(a, b))
     .map((payment) => ({ payment, listView: "CURRENT" }));
   const monthlyItems: SectionItem[] = monthlyBillsRaw.map((payment) => ({ payment, listView: "ALL" }));
   const oneTimeItems: SectionItem[] = oneTimeRaw.map((payment) => ({ payment, listView: "ALL" }));
   const yearlyItems: SectionItem[] = yearlyBillsRaw.map((payment) => ({ payment, listView: "ALL" }));
   const allBillsCount = monthlyItems.length + oneTimeItems.length + yearlyItems.length;
 
-  const thisPeriodUnpaidTotal = paymentsThisPeriod.reduce((acc, p) => {
-    const resolved = resolvePaymentForPaidToggle(p, paymentsThisPeriod, paidToggleContext);
-    return deriveIsPaid(resolved) ? acc : acc + getEffectivePaymentAmount(p);
-  }, 0);
+  const thisPeriodUnpaidTotal = paymentsThisPeriod.reduce(
+    (acc, p) => (isPaidThisPeriod(p) ? acc : acc + getEffectivePaymentAmount(p)),
+    0,
+  );
 
   function RenderPayment({ p, listView }: { p: Payment; listView: "CURRENT" | "ALL" }) {
     const isOneTime = isOneTimePayment(p);
@@ -248,35 +238,25 @@ export default function PaymentMap({
 
   return (
     <View className="h-fit w-full mb-2">
-      <ScrollView style={{ maxHeight: paymentsListMaxHeight }} contentContainerClassName="p-4 pb-4" nestedScrollEnabled>
+      <View className="p-4 pb-4">
+        <MyText className="text-sm font-bold text-my-black-dark mb-2">{`All bills (${allBillsCount})`}</MyText>
+
+        <BillSection title={`Monthly (${monthlyItems.length})`} summary={`$${sumPaymentAmounts(monthlyBillsRaw).toFixed(2)}/mo`} defaultOpen={false}>
+          {renderItems(monthlyItems, "No recurring monthly bills or active debts.")}
+        </BillSection>
+
+        <BillSection title={`One-time (${oneTimeItems.length})`} summary={`$${sumPaymentAmounts(oneTimeRaw).toFixed(2)}`} defaultOpen={false}>
+          {renderItems(oneTimeItems, "No upcoming one-time payments.")}
+        </BillSection>
+
+        <BillSection title={`Yearly (${yearlyItems.length})`} summary={`$${sumPaymentAmounts(yearlyBillsRaw).toFixed(2)}/yr`} defaultOpen={false}>
+          {renderItems(yearlyItems, "No yearly bills.")}
+        </BillSection>
+
         <BillSection title={`This period (${thisPeriodItems.length})`} summary={`$${thisPeriodUnpaidTotal.toFixed(2)} due`} defaultOpen>
           {renderItems(thisPeriodItems, "No payments due in this period.")}
         </BillSection>
-
-        <BillSection title={`All bills (${allBillsCount})`} summary="" defaultOpen={false}>
-          {allBillsCount === 0 ? (
-            renderItems([], "No bills yet.")
-          ) : (
-            <>
-              {monthlyItems.length > 0 && (
-                <BillGroup label="Monthly" summary={`$${sumPaymentAmounts(monthlyBillsRaw).toFixed(2)}/mo`}>
-                  {renderItems(monthlyItems, "")}
-                </BillGroup>
-              )}
-              {oneTimeItems.length > 0 && (
-                <BillGroup label="One-time" summary={`$${sumPaymentAmounts(oneTimeRaw).toFixed(2)}`}>
-                  {renderItems(oneTimeItems, "")}
-                </BillGroup>
-              )}
-              {yearlyItems.length > 0 && (
-                <BillGroup label="Yearly" summary={`$${sumPaymentAmounts(yearlyBillsRaw).toFixed(2)}/yr`}>
-                  {renderItems(yearlyItems, "")}
-                </BillGroup>
-              )}
-            </>
-          )}
-        </BillSection>
-      </ScrollView>
+      </View>
 
       {payDate && payPeriodInterval && (
         <PayAheadSheet
