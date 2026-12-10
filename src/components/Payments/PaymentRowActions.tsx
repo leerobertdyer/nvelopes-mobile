@@ -18,10 +18,9 @@ export interface PaymentRowActionsProps {
 
 /**
  * Compact row-level actions shared by PaymentMap and Debt: Edit as a bordered
- * square icon, plus a circular paid-state control. The circle looks the same
- * whether it directly toggles paid state or opens the Mark Paid Dates sheet —
- * only one of onTogglePaid/onOpenPaidDates should be passed per row. Delete
- * and Extra Payment live inside the Edit form instead of row icons.
+ * square icon, plus a circular paid-state control filled in when isPaid. Only
+ * one of onTogglePaid/onOpenPaidDates should be passed per row. Delete and
+ * Extra Payment live inside the Edit form instead of row icons.
  */
 export default function PaymentRowActions({ name, isPaid, onTogglePaid, onOpenPaidDates, onEdit }: PaymentRowActionsProps) {
   const paidAction = onTogglePaid ?? onOpenPaidDates;
@@ -45,9 +44,9 @@ export default function PaymentRowActions({ name, isPaid, onTogglePaid, onOpenPa
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={`${paidActionLabel}: ${name}`}
-          className="h-11 w-11 items-center justify-center rounded-md border-2 border-my-black-light bg-my-green-dark/20"
+          className={`h-11 w-11 items-center justify-center rounded-md border-2 border-my-black-light ${isPaid ? "bg-my-green-dark" : "bg-my-green-dark/20"}`}
         >
-          <MyIcon type="PAID" size={28} fill={"none"} color={"black"} />
+          <MyIcon type="PAID" size={28} fill={"none"} color={isPaid ? "#fff2d9" : "black"} />
         </Pressable>
       )}
     </View>

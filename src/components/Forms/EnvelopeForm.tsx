@@ -73,7 +73,7 @@ export default function EnvelopeForm(props: IProps) {
                   <MoneyInput
                     id="newSpent"
                     label="How much is already spent?"
-                    labelColor="black"
+                    labelColor="white"
                     placeholder="Spent"
                     value={newEnvelopeSpent ?? 0}
                     onChange={(n) => setNewEnvelopeSpent(n)}

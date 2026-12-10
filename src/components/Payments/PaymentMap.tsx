@@ -21,7 +21,7 @@ interface PaymentMapProps {
   paymentsThisPeriod: Payment[];
 }
 
-/** A payment tagged with which paid-toggle semantics its row should use. */
+/** CURRENT rows are one due date in this pay period; ALL rows are one stored bill. */
 type SectionItem = { payment: Payment; listView: "CURRENT" | "ALL" };
 
 function isPaidOffDebt(p: Payment) {
@@ -90,6 +90,18 @@ function BillSection({
   );
 }
 
+function BillGroup({ label, summary, children }: { label: string; summary: string; children: ReactNode }) {
+  return (
+    <View className="w-full">
+      <View className="flex-row items-center justify-between px-3 py-1.5 bg-my-white-dark/40 border-t border-my-black-dark/15">
+        <MyText className="text-[11px] font-bold uppercase text-my-black-light">{label}</MyText>
+        <MyText className="text-[11px] font-bold text-my-black-light">{summary}</MyText>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 export default function PaymentMap({
   handleEditBill,
   handleUpdatePaid,
@@ -113,56 +125,18 @@ export default function PaymentMap({
       ? { payPeriodInterval, payDate, today: startOfDay(new Date()) }
       : undefined;
 
-  /** "Caught up" paid semantics used for the Monthly/Yearly/One-Time reference buckets (same as the old "All Bills" tab). */
-  function isCaughtUp(storedPayment: Payment): boolean {
-    if (isOneTimePayment(storedPayment)) return deriveIsPaid(storedPayment);
-    if (!paidToggleContext) return deriveIsPaid(storedPayment);
-    return getNextOccurrenceForPaidUI(storedPayment, paidToggleContext.payPeriodInterval, paidToggleContext.payDate, {
-      today: paidToggleContext.today,
-    }).caughtUpInHorizon;
-  }
+  const thisPeriodItems: SectionItem[] = [...paymentsThisPeriod]
+    .sort(sortByDueDate)
+    .map((payment) => ({ payment, listView: "CURRENT" }));
+  const monthlyItems: SectionItem[] = monthlyBillsRaw.map((payment) => ({ payment, listView: "ALL" }));
+  const oneTimeItems: SectionItem[] = oneTimeRaw.map((payment) => ({ payment, listView: "ALL" }));
+  const yearlyItems: SectionItem[] = yearlyBillsRaw.map((payment) => ({ payment, listView: "ALL" }));
+  const allBillsCount = monthlyItems.length + oneTimeItems.length + yearlyItems.length;
 
-  const monthlyUnpaid = monthlyBillsRaw.filter((p) => !isCaughtUp(p));
-  const monthlyPaid = monthlyBillsRaw.filter((p) => isCaughtUp(p));
-  const yearlyUnpaid = yearlyBillsRaw.filter((p) => !isCaughtUp(p));
-  const yearlyPaid = yearlyBillsRaw.filter((p) => isCaughtUp(p));
-  const oneTimeUnpaid = oneTimeRaw.filter((p) => !isCaughtUp(p));
-  const oneTimePaid = oneTimeRaw.filter((p) => isCaughtUp(p));
-
-  const isMonthlyPayPeriod = payPeriodInterval === MONTHLY;
-
-  // When the pay period itself is monthly, "Due this period" and "Monthly" are the same bills,
-  // so we rely on Monthly alone (opened by default) instead of showing both.
-  const dueThisPeriodRaw = isMonthlyPayPeriod ? [] : paymentsThisPeriod.filter((p) => !isOneTimePayment(p));
-  const dueThisPeriodUnpaid: Payment[] = [];
-  const dueThisPeriodPaid: Payment[] = [];
-  for (const p of dueThisPeriodRaw) {
+  const thisPeriodUnpaidTotal = paymentsThisPeriod.reduce((acc, p) => {
     const resolved = resolvePaymentForPaidToggle(p, paymentsThisPeriod, paidToggleContext);
-    (deriveIsPaid(resolved) ? dueThisPeriodPaid : dueThisPeriodUnpaid).push(p);
-  }
-
-  // A bill already counted as paid via the Monthly/Yearly/One-Time "caught up" check shouldn't also
-  // show a second time via its current-period occurrence.
-  const alreadyPaidIds = new Set(
-    [...monthlyPaid, ...yearlyPaid, ...oneTimePaid].map((p) => removeVirtualIdPortion(p)),
-  );
-  const dueThisPeriodPaidDeduped = dueThisPeriodPaid.filter((p) => !alreadyPaidIds.has(removeVirtualIdPortion(p)));
-
-  // A bill already actionable in "Due this period" shouldn't also show (unpaid, looking contradictory)
-  // under Monthly — Monthly becomes "everything else recurring" once Due This Period is showing.
-  const dueThisPeriodIds = new Set(dueThisPeriodUnpaid.map((p) => removeVirtualIdPortion(p)));
-  const monthlyUnpaidOther = monthlyUnpaid.filter((p) => !dueThisPeriodIds.has(removeVirtualIdPortion(p)));
-
-  const dueThisPeriodItems: SectionItem[] = dueThisPeriodUnpaid.map((payment) => ({ payment, listView: "CURRENT" }));
-  const monthlyItems: SectionItem[] = monthlyUnpaidOther.map((payment) => ({ payment, listView: "ALL" }));
-  const yearlyItems: SectionItem[] = yearlyUnpaid.map((payment) => ({ payment, listView: "ALL" }));
-  const oneTimeItems: SectionItem[] = oneTimeUnpaid.map((payment) => ({ payment, listView: "ALL" }));
-  const paidBillsItems: SectionItem[] = [
-    ...dueThisPeriodPaidDeduped.map((payment) => ({ payment, listView: "CURRENT" as const })),
-    ...oneTimePaid.map((payment) => ({ payment, listView: "ALL" as const })),
-    ...monthlyPaid.map((payment) => ({ payment, listView: "ALL" as const })),
-    ...yearlyPaid.map((payment) => ({ payment, listView: "ALL" as const })),
-  ];
+    return deriveIsPaid(resolved) ? acc : acc + getEffectivePaymentAmount(p);
+  }, 0);
 
   function RenderPayment({ p, listView }: { p: Payment; listView: "CURRENT" | "ALL" }) {
     const isOneTime = isOneTimePayment(p);
@@ -210,6 +184,9 @@ export default function PaymentMap({
           ? `Paid through ${format(allBillsPaidState.occurrence.dueDate.toDate(), "MMM d")}`
           : `Next due ${format(allBillsPaidState.occurrence.dueDate.toDate(), "MMM d")}`
         : null;
+    const subtitle = allBillsSubtitle ?? (isPaid ? "Paid" : null);
+    const displayDate =
+      listView === "ALL" && allBillsPaidState && !isOneTime ? allBillsPaidState.occurrence.dueDate.toDate() : p.dueDate.toDate();
 
     const showMarkPaidDatesIcon =
       listView === "ALL" && !isOneTime && storedPayment && paidToggleContext && supportsPayAhead(storedPayment);
@@ -221,10 +198,10 @@ export default function PaymentMap({
         <View className="flex-row items-center w-full px-3 py-3 border-t border-my-black-dark/15 bg-my-white-light">
           <View className="w-[3.1rem] h-[3.25rem] rounded-md bg-white overflow-hidden">
             <MyText className="text-[9px] font-bold text-center text-my-white-light bg-my-red-base">
-              {format(p.dueDate.toDate(), "MMM").toUpperCase()}
+              {format(displayDate, "MMM").toUpperCase()}
             </MyText>
             <View className="flex-1 items-center justify-center">
-              <MyText className="text-base font-bold text-my-black-dark">{format(p.dueDate.toDate(), "d")}</MyText>
+              <MyText className="text-base font-bold text-my-black-dark">{format(displayDate, "d")}</MyText>
             </View>
             <MyText className={`text-[9px] w-full text-center py-[1px] ${typeColor}`}>{typeBadge}</MyText>
           </View>
@@ -237,8 +214,12 @@ export default function PaymentMap({
             {storedDebt?.total != null && (
               <MyText className="text-[10px] text-my-black-light mt-0.5">{`$${storedDebt.total.toFixed(2)} remaining`}</MyText>
             )}
-            {allBillsSubtitle ? (
-              <MyText className="text-[10px] text-my-black-light/80 mt-0.5">{allBillsSubtitle}</MyText>
+            {subtitle ? (
+              <MyText
+                className={`text-[10px] mt-0.5 ${isPaid && !allBillsSubtitle ? "font-bold text-my-green-dark" : "text-my-black-light/80"}`}
+              >
+                {subtitle}
+              </MyText>
             ) : null}
           </View>
 
@@ -254,17 +235,7 @@ export default function PaymentMap({
     );
   }
 
-  const currentPaymentsTotal = `$${dueThisPeriodUnpaid
-    .reduce((acc, p) => getEffectivePaymentAmount(p) + acc, 0)
-    .toFixed(2)}`;
-
-  const monthlySubtotal = `$${sumPaymentAmounts(monthlyUnpaidOther).toFixed(2)}/mo`;
-  const monthlyTitle = isMonthlyPayPeriod ? "Monthly" : "Other monthly";
-  const oneTimeSubtotal = `$${sumPaymentAmounts(oneTimeUnpaid).toFixed(2)}`;
-  const yearlySubtotal = `$${sumPaymentAmounts(yearlyUnpaid).toFixed(2)}/yr`;
-  const paidBillsSummary = `${paidBillsItems.length} item${paidBillsItems.length === 1 ? "" : "s"}`;
-
-  function renderSectionList(items: SectionItem[], emptyMessage: string) {
+  function renderItems(items: SectionItem[], emptyMessage: string) {
     if (items.length === 0) {
       return (
         <View className="py-4 px-4 items-center bg-my-white-light border-t border-my-black-dark/15">
@@ -272,36 +243,38 @@ export default function PaymentMap({
         </View>
       );
     }
-    return items.map(({ payment, listView }) => <RenderPayment key={payment.id} p={payment} listView={listView} />);
+    return items.map(({ payment, listView }) => <RenderPayment key={`${listView}-${payment.id}`} p={payment} listView={listView} />);
   }
 
   return (
     <View className="h-fit w-full mb-2">
       <ScrollView style={{ maxHeight: paymentsListMaxHeight }} contentContainerClassName="p-4 pb-4" nestedScrollEnabled>
-        <BillSection title={`Paid Bills (${paidBillsItems.length})`} summary={paidBillsSummary} defaultOpen={false}>
-          {renderSectionList(paidBillsItems, "No paid bills yet.")}
+        <BillSection title={`This period (${thisPeriodItems.length})`} summary={`$${thisPeriodUnpaidTotal.toFixed(2)} due`} defaultOpen>
+          {renderItems(thisPeriodItems, "No payments due in this period.")}
         </BillSection>
 
-        {!isMonthlyPayPeriod && (
-          <BillSection title={`Due this period (${dueThisPeriodUnpaid.length})`} summary={currentPaymentsTotal} defaultOpen>
-            {renderSectionList(dueThisPeriodItems, "No payments due in this period.")}
-          </BillSection>
-        )}
-
-        <BillSection
-          title={`${monthlyTitle} (${monthlyUnpaidOther.length})`}
-          summary={monthlySubtotal}
-          defaultOpen={isMonthlyPayPeriod}
-        >
-          {renderSectionList(monthlyItems, "No recurring monthly bills or active debts.")}
-        </BillSection>
-
-        <BillSection title={`Upcoming one-time (${oneTimeUnpaid.length})`} summary={oneTimeSubtotal} defaultOpen={false}>
-          {renderSectionList(oneTimeItems, "No upcoming one-time payments.")}
-        </BillSection>
-
-        <BillSection title={`Yearly (${yearlyUnpaid.length})`} summary={yearlySubtotal} defaultOpen={false}>
-          {renderSectionList(yearlyItems, "No yearly bills.")}
+        <BillSection title={`All bills (${allBillsCount})`} summary="" defaultOpen={false}>
+          {allBillsCount === 0 ? (
+            renderItems([], "No bills yet.")
+          ) : (
+            <>
+              {monthlyItems.length > 0 && (
+                <BillGroup label="Monthly" summary={`$${sumPaymentAmounts(monthlyBillsRaw).toFixed(2)}/mo`}>
+                  {renderItems(monthlyItems, "")}
+                </BillGroup>
+              )}
+              {oneTimeItems.length > 0 && (
+                <BillGroup label="One-time" summary={`$${sumPaymentAmounts(oneTimeRaw).toFixed(2)}`}>
+                  {renderItems(oneTimeItems, "")}
+                </BillGroup>
+              )}
+              {yearlyItems.length > 0 && (
+                <BillGroup label="Yearly" summary={`$${sumPaymentAmounts(yearlyBillsRaw).toFixed(2)}/yr`}>
+                  {renderItems(yearlyItems, "")}
+                </BillGroup>
+              )}
+            </>
+          )}
         </BillSection>
       </ScrollView>
 
