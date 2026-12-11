@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFirstBudget, completeDemoWithDefaults } from "../firebase/budgets";
-import { createUserProfile, editPayDate, editPayPeriodInterval } from "../firebase/editData";
+import { createUserProfile, editPayDate, editPayPeriodInterval, updateUserDisplayName } from "../firebase/editData";
+import Input from "./Input";
 import PayPeriodSetupSection from "./Forms/PayPeriodSetupSection";
 import { useAuth } from "../context/AuthContext/useAuth";
 import { useDatabase } from "../context/DatabaseContext/useDatabase";
@@ -23,11 +24,18 @@ export default function FirstTimeSetup() {
   const [interval, setInterval] = useState<PayPeriodInterval>(MONTHLY);
   const [payAnchor, setPayAnchor] = useState<Date>(() => monthlyAnchorFromDayOfMonth(1));
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [displayName, setDisplayName] = useState(() => user?.displayName ?? "");
+
+  async function saveDisplayNameIfProvided() {
+    if (!user || !displayName.trim() || displayName.trim() === (user.displayName ?? "")) return;
+    await updateUserDisplayName(user, displayName);
+  }
 
   async function handleSkip() {
     if (!user) return;
     setIsSubmitting(true);
     await createUserProfile(user);
+    await saveDisplayNameIfProvided();
     const budgetId = await completeDemoWithDefaults(user);
     if (!budgetId) {
       Toast.show({ type: "error", text1: "Could not continue. Please try again" });
@@ -55,6 +63,7 @@ export default function FirstTimeSetup() {
       return;
     }
     await createUserProfile(user);
+    await saveDisplayNameIfProvided();
     setIsSubmitting(true);
     const budgetId = await createFirstBudget(user);
     if (!budgetId) {
@@ -95,7 +104,11 @@ export default function FirstTimeSetup() {
             </MyText>
             <MyText className="text-center text-sm text-my-white-light/90 mt-1">Settings → Budget</MyText>
           </View>
-          <View className="p-4 bg-my-white-light">
+          <View className="p-4 bg-my-white-light gap-4">
+            <View className="gap-2 items-center">
+              <MyText className="text-my-black-light text-xs text-center">Your name (optional, shown on transactions)</MyText>
+              <Input surface="light" placeholder="e.g. Erin" value={displayName} onChange={setDisplayName} />
+            </View>
             <PayPeriodSetupSection
               theme="light"
               interval={interval}
