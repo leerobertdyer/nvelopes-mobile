@@ -70,6 +70,23 @@ export async function createUserProfile(user: { uid: string; email: string | nul
   }
 }
 
+/** Sets the name shown on transactions: Auth profile (read by the transaction snapshot) + users doc. */
+export async function updateUserDisplayName(user: User, displayName: string): Promise<boolean> {
+  const trimmed = displayName.trim();
+  if (!trimmed) return false;
+  try {
+    await user.updateProfile({ displayName: trimmed });
+    await firestore()
+      .collection("users")
+      .doc(user.uid)
+      .set({ displayName: trimmed, updatedAt: firestore.FieldValue.serverTimestamp() }, { merge: true });
+    return true;
+  } catch (e) {
+    console.error("Failed to update display name:", e);
+    return false;
+  }
+}
+
 export async function updateBudgetStateAndDBB(
   amount: number,
   budgetId: string,

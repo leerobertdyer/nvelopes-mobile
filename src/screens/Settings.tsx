@@ -4,6 +4,8 @@ import CreateLoginWithEmail from "../components/Forms/CreateLoginWithEmail";
 import { useAuth } from "../context/AuthContext/useAuth";
 import { useBudget } from "../context/BudgetContext/useBudget";
 import { sendPasswordResetEmailToUser } from "../firebase/emailAndPassword";
+import { updateUserDisplayName } from "../firebase/editData";
+import auth from "@react-native-firebase/auth";
 import { deleteAccount } from "../firebase/deleteAccount";
 import { Pressable, ScrollView, View, Linking } from "react-native";
 import Btn from "../components/Buttons/Btn";
@@ -33,8 +35,14 @@ export function SettingsContent({
   onSettingsTabChange,
   defaultTab = "ACCOUNT",
 }: SettingsContentProps = {}) {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const { setActiveBudgetId } = useBudget();
+  const [displayNameInput, setDisplayNameInput] = useState("");
+  const [isSavingDisplayName, setIsSavingDisplayName] = useState(false);
+
+  useEffect(() => {
+    setDisplayNameInput(user?.displayName ?? "");
+  }, [user?.displayName]);
   const [internalTab, setInternalTab] = useState<SettingsTab>(defaultTab);
   const tab = controlledTab ?? internalTab;
   const setTab = onSettingsTabChange ?? setInternalTab;
@@ -65,6 +73,22 @@ export function SettingsContent({
 
   function handleAddPassword() {
     setHasPassword(true);
+  }
+
+  async function handleSaveDisplayName() {
+    if (!user || !displayNameInput.trim() || isSavingDisplayName) return;
+    setIsSavingDisplayName(true);
+    try {
+      const ok = await updateUserDisplayName(user, displayNameInput);
+      if (ok) {
+        setUser(auth().currentUser);
+        Toast.show({ type: "success", text1: "Name saved" });
+      } else {
+        Toast.show({ type: "error", text1: "Failed to save name" });
+      }
+    } finally {
+      setIsSavingDisplayName(false);
+    }
   }
 
   async function handleDeleteAccount(password?: string) {
@@ -194,6 +218,29 @@ export function SettingsContent({
                     <View>
                       <MyText className="text-my-black-light text-xs">Signed in as</MyText>
                       <MyText className="text-my-black-dark font-semibold">{user.email}</MyText>
+                    </View>
+
+                    <View className="gap-2">
+                      <MyText className="text-my-black-light text-xs">Name shown on transactions</MyText>
+                      <Input
+                        id="displayName"
+                        surface="light"
+                        placeholder="e.g. Erin"
+                        value={displayNameInput}
+                        onChange={setDisplayNameInput}
+                      />
+                      <Btn
+                        subtle
+                        color="gold"
+                        text={isSavingDisplayName ? "Saving…" : "Save name"}
+                        h="h-[2.5rem]"
+                        disabled={
+                          isSavingDisplayName ||
+                          !displayNameInput.trim() ||
+                          displayNameInput.trim() === (user.displayName ?? "")
+                        }
+                        onPress={handleSaveDisplayName}
+                      />
                     </View>
 
                     {canAddPassword && !showAddPassword && (
