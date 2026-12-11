@@ -8,14 +8,15 @@ import { useBudget } from "../../context/BudgetContext/useBudget";
 import { updateBudgetName } from "../../firebase/budgets";
 import { useAuth } from "../../context/AuthContext/useAuth";
 import Toast from "react-native-toast-message";
-import { editPayDate, editPayPeriodInterval } from "../../firebase/editData";
+import { addTransaction, editPayDate, editPayPeriodInterval } from "../../firebase/editData";
+import { createTransactionId } from "../../util/util";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import firestore from "@react-native-firebase/firestore";
 import PayPeriodSetupSection from "./PayPeriodSetupSection";
 import PayPeriodSummary from "./PayPeriodSummary";
 import ChangePayScheduleModal from "./ChangePayScheduleModal";
 import type { PayPeriodInterval } from "../../constants";
-import { startOfDay } from "date-fns";
+import { format, startOfDay } from "date-fns";
 
 export interface BudgetSettingsFieldsProps {
   mode: "create" | "edit";
@@ -82,6 +83,16 @@ export default function BudgetSettingsFields({
       setPayDate(firestore.Timestamp.fromDate(nextDate));
       onPayDateChange(nextDate);
     }
+    await addTransaction(
+      {
+        id: createTransactionId(user),
+        type: "EDIT",
+        createdAt: firestore.Timestamp.now(),
+        description: `Changed pay schedule to ${interval} starting ${format(nextDate, "MMM d, yyyy")}`,
+        createdBy: user.email ?? user.uid,
+      },
+      activeBudgetId,
+    );
     await refetchBudgets();
     Toast.show({ type: "success", text1: "Pay schedule updated" });
   }

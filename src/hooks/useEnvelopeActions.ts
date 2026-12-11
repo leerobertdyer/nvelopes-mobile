@@ -6,7 +6,6 @@ import { useAuth } from "../context/AuthContext/useAuth";
 import { useBudget } from "../context/BudgetContext/useBudget";
 import { useDatabase } from "../context/DatabaseContext/useDatabase";
 import {
-  addTransaction,
   editDatabaseWithTransaction,
   editEnvelopes,
   editTotalSpendingBudget,
@@ -360,9 +359,10 @@ export function useEnvelopeActions() {
       await editDatabaseWithTransaction({
         t: {
           id: createTransactionId(user),
-          type: "TAKE",
-          description: `Took $${amount} from "${sourceEnvelope.name}" and put it in "${targetEnvelope.name}"`,
-          nvelopeOrPaymentId: targetEnvelope.id,
+          type: "GIVE",
+          description: `Moved $${amount} from "${sourceEnvelope.name}" to "${targetEnvelope.name}"`,
+          nvelopeOrPaymentId: sourceEnvelope.id,
+          secondaryNvelopeOrPaymentId: targetEnvelope.id,
           amount,
           createdAt: firestore.Timestamp.now(),
           createdBy: user.email ?? user.uid,
@@ -370,18 +370,6 @@ export function useEnvelopeActions() {
         budgetId: activeBudgetId,
         func: () => editEnvelopes(newEnvelopes, activeBudgetId),
       });
-      await addTransaction(
-        {
-          id: createTransactionId(user),
-          type: "GIVE",
-          description: `Gave $${amount} to ${targetEnvelope.name} from ${sourceEnvelope.name}.`,
-          nvelopeOrPaymentId: sourceEnvelope.id,
-          amount,
-          createdAt: firestore.Timestamp.now(),
-          createdBy: user.email ?? user.uid,
-        },
-        activeBudgetId,
-      );
       setEnvelopes(newEnvelopes);
       return true;
     } catch (error) {

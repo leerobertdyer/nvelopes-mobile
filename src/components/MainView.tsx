@@ -393,19 +393,24 @@ export default function MainView() {
       updatedPayments = await handleDebtPayoff(paidOffPayment, updatedPayments);
     }
     setPayments(updatedPayments);
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "PAID",
-        createdAt: firestore.Timestamp.now(),
-        amount: virtualPayment.amount,
-        description: `Marked "${updatedPayment.name}" ${nowPaid ? "paid" : "unpaid"} for ${format(occurrenceDate, "MMM d")} ($${virtualPayment.amount.toFixed(2)})`,
-        nvelopeOrPaymentId: updatedPayment.id,
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId!,
-      func: () => editPayments(updatedPayments, activeBudgetId!),
-    });
+    if (paidOffPayment) {
+      // handleDebtPayoff already logged PAID_OFF for this tap; don't also log PAID.
+      await editPayments(updatedPayments, activeBudgetId!);
+    } else {
+      await editDatabaseWithTransaction({
+        t: {
+          id: createTransactionId(user),
+          type: "PAID",
+          createdAt: firestore.Timestamp.now(),
+          amount: virtualPayment.amount,
+          description: `Marked "${updatedPayment.name}" ${nowPaid ? "paid" : "unpaid"} for ${format(occurrenceDate, "MMM d")} ($${virtualPayment.amount.toFixed(2)})`,
+          nvelopeOrPaymentId: updatedPayment.id,
+          createdBy: user.email ?? user.uid,
+        },
+        budgetId: activeBudgetId!,
+        func: () => editPayments(updatedPayments, activeBudgetId!),
+      });
+    }
 
     return updatedPayment;
   }

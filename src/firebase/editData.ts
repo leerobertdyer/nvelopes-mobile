@@ -3,7 +3,7 @@ import firestore, { FirebaseFirestoreTypes } from "@react-native-firebase/firest
 import auth from "@react-native-firebase/auth";
 import type { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { budgetDataRef } from "./budgets";
-import { cleanPaymentsForFirebase } from "../util/util";
+import { cleanPaymentsForFirebase, createTransactionId } from "../util/util";
 import { roundDollars } from "../util/bankStyleMoney";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -323,6 +323,16 @@ export async function restoreFromSafeBackup(backupId: string, user: User, budget
     await editTotalSpendingBudget(Number(b.totalSpendingBudget), budgetId);
     await editEnvelopes(b.nvelopes ?? [], budgetId);
     await editPayments(b.payments ?? [], budgetId);
+    await addTransaction(
+      {
+        id: createTransactionId(user),
+        type: "RESET",
+        createdAt: firestore.Timestamp.now(),
+        description: "Restored budget from a backup",
+        createdBy: user.email ?? user.uid,
+      },
+      budgetId,
+    );
     return b;
   } catch (error) {
     console.error("Error restoring from safe backup:", error);
@@ -462,6 +472,16 @@ export async function restoreFromAsyncStorageBackup(
     await editTotalSpendingBudget(totalSpendingBudget, budgetId);
     await editEnvelopes(envelopes, budgetId);
     await editPayments(payments, budgetId);
+    await addTransaction(
+      {
+        id: createTransactionId(user),
+        type: "RESET",
+        createdAt: firestore.Timestamp.now(),
+        description: "Restored budget from the local pre-restore backup",
+        createdBy: user.email ?? user.uid,
+      },
+      budgetId,
+    );
     await clearAsyncStorageBackup();
     return { payments, envelopes, totalSpendingBudget };
   } catch (error) {

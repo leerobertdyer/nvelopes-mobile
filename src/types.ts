@@ -39,6 +39,8 @@ export interface NvelopesTransaction {
   description?: string;
   modifiedAt?: Timestamp;
   nvelopeOrPaymentId?: string;
+  /** Second envelope a move touches (moves log one entry, visible in both envelopes' histories). */
+  secondaryNvelopeOrPaymentId?: string;
 }
 
 export type InviteStatus = "pending" | "consumed" | "expired" | "revoked";

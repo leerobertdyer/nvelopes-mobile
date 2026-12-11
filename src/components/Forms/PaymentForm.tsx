@@ -2,8 +2,8 @@ import DateDropdownPicker from "./DateDropdownPicker";
 import { BIWEEKLY, MONTHLY, ONE_TIME, SPLIT, WEEKLY, YEARLY } from "../../constants";
 import type { Interval, Payment, PaymentTypeOption } from "../../types";
 import { useMemo, useState } from "react";
-import { editPayments } from "../../firebase/editData";
-import { generateFreshPayment, removeVirtualIdPortion } from "../../util/util";
+import { editDatabaseWithTransaction, editPayments } from "../../firebase/editData";
+import { createTransactionId, generateFreshPayment, removeVirtualIdPortion } from "../../util/util";
 import { format } from "date-fns";
 import PaymentTypeSelector from "./PaymentTypeSelector";
 import { Pressable, ScrollView, View } from "react-native";
@@ -259,7 +259,19 @@ export default function PaymentForm({
     const updatedPayments = payments.map((p) => (p.id === originalPaymentToEditId ? merged : p));
 
     setPayments(updatedPayments);
-    await editPayments(updatedPayments, activeBudgetId);
+    await editDatabaseWithTransaction({
+      t: {
+        id: createTransactionId(user),
+        type: "EDIT",
+        createdAt: Timestamp.now(),
+        amount: merged.amount,
+        description: `Edited "${merged.name}"`,
+        nvelopeOrPaymentId: merged.id,
+        createdBy: user.email ?? user.uid,
+      },
+      budgetId: activeBudgetId,
+      func: () => editPayments(updatedPayments, activeBudgetId),
+    });
     onPaymentUpdated?.(merged);
     Toast.show({ type: "success", text1: "Payment updated" });
     handleBack();
@@ -278,7 +290,19 @@ export default function PaymentForm({
       updatedPayments = [...payments, newPayment];
     }
     setPayments(updatedPayments);
-    await editPayments(updatedPayments, activeBudgetId);
+    await editDatabaseWithTransaction({
+      t: {
+        id: createTransactionId(user),
+        type: "NEW",
+        createdAt: Timestamp.now(),
+        amount: newPayment.amount,
+        description: `Added new payment "${newPayment.name}" ($${newPayment.amount.toFixed(2)})`,
+        nvelopeOrPaymentId: newPayment.id,
+        createdBy: user.email ?? user.uid,
+      },
+      budgetId: activeBudgetId,
+      func: () => editPayments(updatedPayments, activeBudgetId),
+    });
     Toast.show({ type: "success", text1: "Payment added" });
     handleBack();
   }

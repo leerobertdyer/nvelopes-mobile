@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { editTotalSpendingBudget } from "../../firebase/editData";
+import firestore from "@react-native-firebase/firestore";
+import { addTransaction, editTotalSpendingBudget } from "../../firebase/editData";
+import { createTransactionId } from "../../util/util";
 import { roundDollars } from "../../util/bankStyleMoney";
+import { useAuth } from "../../context/AuthContext/useAuth";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import MoneyInput from "../Payments/MoneyInput";
@@ -12,6 +15,7 @@ interface IProps {
 }
 
 export default function EditSpendingBudget({ handleBack }: IProps) {
+  const { user } = useAuth();
   const { totalSpendingBudget, setTotalSpendingBudget } = useDatabase();
   const { activeBudgetId } = useBudget();
 
@@ -27,6 +31,19 @@ export default function EditSpendingBudget({ handleBack }: IProps) {
     const rounded = roundDollars(cashAmount);
     await editTotalSpendingBudget(rounded, activeBudgetId);
     setTotalSpendingBudget(rounded);
+    if (user && rounded !== roundDollars(totalSpendingBudget)) {
+      await addTransaction(
+        {
+          id: createTransactionId(user),
+          type: "EDIT",
+          createdAt: firestore.Timestamp.now(),
+          amount: rounded,
+          description: `Manually set available budget from $${roundDollars(totalSpendingBudget).toFixed(2)} to $${rounded.toFixed(2)}`,
+          createdBy: user.email ?? user.uid,
+        },
+        activeBudgetId,
+      );
+    }
     handleBack();
   }
 

@@ -50,7 +50,9 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
     async function getEnvelopeTransactions() {
       const allTransactions = await getTransactions(activeBudgetId!);
       if (cancelled) return;
-      const filteredTransactions = allTransactions.filter((t) => t.nvelopeOrPaymentId === envelope.id);
+      const filteredTransactions = allTransactions.filter(
+        (t) => t.nvelopeOrPaymentId === envelope.id || t.secondaryNvelopeOrPaymentId === envelope.id,
+      );
       setTransactions(filteredTransactions);
     }
     getEnvelopeTransactions();

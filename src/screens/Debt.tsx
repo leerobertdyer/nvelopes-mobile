@@ -218,10 +218,22 @@ export default function Debt() {
   }
 
   async function saveDebtInformation(d: Payment) {
-    if (!activeBudgetId) return;
+    if (!user || !activeBudgetId) return;
     const nextPayments = payments.map((p) => (p.id === d.id ? d : p));
     setPayments(nextPayments);
-    await editPayments(nextPayments, activeBudgetId);
+    await editDatabaseWithTransaction({
+      t: {
+        id: createTransactionId(user),
+        type: "EDIT",
+        createdAt: firestore.Timestamp.now(),
+        amount: d.amount,
+        description: `Edited "${d.name}"`,
+        nvelopeOrPaymentId: d.id,
+        createdBy: user.email ?? user.uid,
+      },
+      budgetId: activeBudgetId,
+      func: () => editPayments(nextPayments, activeBudgetId),
+    });
     Toast.show({ type: "success", text1: "Debt updated" });
   }
 
@@ -435,19 +447,24 @@ export default function Debt() {
     }
 
     setPayments(updatedPayments);
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "PAID",
-        createdAt: firestore.Timestamp.now(),
-        amount: virtualPayment.amount,
-        description: `Marked "${updatedPayment.name}" ${nowPaid ? "paid" : "unpaid"} for ${format(occurrenceDate, "MMM d")} ($${virtualPayment.amount.toFixed(2)})`,
-        nvelopeOrPaymentId: updatedPayment.id,
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId,
-      func: () => editPayments(updatedPayments, activeBudgetId),
-    });
+    if (paidOffPayment) {
+      // PAID_OFF was already logged above for this tap; don't also log PAID.
+      await editPayments(updatedPayments, activeBudgetId);
+    } else {
+      await editDatabaseWithTransaction({
+        t: {
+          id: createTransactionId(user),
+          type: "PAID",
+          createdAt: firestore.Timestamp.now(),
+          amount: virtualPayment.amount,
+          description: `Marked "${updatedPayment.name}" ${nowPaid ? "paid" : "unpaid"} for ${format(occurrenceDate, "MMM d")} ($${virtualPayment.amount.toFixed(2)})`,
+          nvelopeOrPaymentId: updatedPayment.id,
+          createdBy: user.email ?? user.uid,
+        },
+        budgetId: activeBudgetId,
+        func: () => editPayments(updatedPayments, activeBudgetId),
+      });
+    }
   }
 
   if (isLoading) return <Loading text="Crunching Numbers" />;
