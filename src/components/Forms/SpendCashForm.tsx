@@ -6,6 +6,9 @@ import Btn from "../Buttons/Btn";
 import { MyText } from "../MyText";
 import ActionButtonBar from "../Buttons/ActionButtonBar";
 import Spacer from "../Spacer";
+import SuggestionChips from "../SuggestionChips";
+import { useTransactions } from "../../context/TransactionContext/useTransactions";
+import { getAmountSuggestions, getNoteSuggestions } from "../../util/transactionSuggestions";
 
 interface ISpendCashForm {
   showLoading: boolean;
@@ -27,6 +30,7 @@ export default function SpendCashForm({
   cashName,
   setCashName,
 }: ISpendCashForm) {
+  const { transactions } = useTransactions();
   async function handleSave() {
     await spendCash(true);
     setCashName("");
@@ -53,6 +57,13 @@ export default function SpendCashForm({
         keyboardShouldPersistTaps="handled"
       >
         <View className="w-full max-w-md gap-4">
+          <SuggestionChips
+            suggestions={getNoteSuggestions(transactions, { types: ["SPEND", "CASH"], unlinkedOnly: true }).map((n) => ({
+              label: n,
+              value: n,
+            }))}
+            onSelect={setCashName}
+          />
           <Input
             id="newCashName"
             surface="light"
@@ -60,6 +71,13 @@ export default function SpendCashForm({
             value={cashName}
             onChange={(e) => setCashName(e)}
             placeholder="Reason (optional)"
+          />
+          <SuggestionChips
+            suggestions={getAmountSuggestions(transactions, { types: ["SPEND", "CASH"], unlinkedOnly: true }).map((a) => ({
+              label: `$${a.toFixed(2)}`,
+              value: String(a),
+            }))}
+            onSelect={(v) => setCashAmount(Number(v))}
           />
           <MoneyInput
             surface="light"

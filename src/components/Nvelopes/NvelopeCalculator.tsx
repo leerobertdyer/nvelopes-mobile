@@ -8,6 +8,9 @@ import MoneyInput from "../Payments/MoneyInput";
 import { MyText } from "../MyText";
 import Btn from "../Buttons/Btn";
 import Input from "../Input";
+import SuggestionChips from "../SuggestionChips";
+import { useTransactions } from "../../context/TransactionContext/useTransactions";
+import { getAmountSuggestions, getNoteSuggestions } from "../../util/transactionSuggestions";
 
 interface NvelopeCalculatorProps {
   handleEnterAmount: (amount: number, envelope: Nvelope) => void;
@@ -26,6 +29,7 @@ export default function NvelopeCalculator({
   spendingDescription,
 }: NvelopeCalculatorProps) {
   const { envelopes } = useDatabase();
+  const { transactions } = useTransactions();
 
   const [amount, setAmount] = useState(0);
   const [selectedEnvelope, setSelectedEnvelope] = useState<Nvelope | undefined>(
@@ -76,12 +80,26 @@ export default function NvelopeCalculator({
 
             <Btn text="Spend All" onPress={spendAll} color="gold" />
             <View className="w-full max-w-[20rem]  justify-center items-center gap-4">
+              <SuggestionChips
+                suggestions={getAmountSuggestions(transactions, { envelopeId: (selectedEnvelope || envelope)?.id }).map((a) => ({
+                  label: `$${a.toFixed(2)}`,
+                  value: String(a),
+                }))}
+                onSelect={(v) => handleSetAmount(Number(v))}
+              />
               <MoneyInput
                 id="newAmountForEnvelope"
                 label="Amount To Spend"
                 value={amount}
                 onChange={handleSetAmount}
                 placeholder={`$5 from ${envelope?.name ?? ""}`}
+              />
+              <SuggestionChips
+                suggestions={getNoteSuggestions(transactions, {
+                  envelopeId: (selectedEnvelope || envelope)?.id,
+                  types: ["SPEND"],
+                }).map((n) => ({ label: n, value: n }))}
+                onSelect={setSpendingDescription}
               />
               <Input
                 onChange={setSpendingDescription}

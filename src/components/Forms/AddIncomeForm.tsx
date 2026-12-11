@@ -6,6 +6,9 @@ import Btn from "../Buttons/Btn";
 import { MyText } from "../MyText";
 import ActionButtonBar from "../Buttons/ActionButtonBar";
 import Spacer from "../Spacer";
+import SuggestionChips from "../SuggestionChips";
+import { useTransactions } from "../../context/TransactionContext/useTransactions";
+import { getAmountSuggestions, getNoteSuggestions } from "../../util/transactionSuggestions";
 
 interface IAddIncomeForm {
   showLoading: boolean;
@@ -27,6 +30,7 @@ export default function AddIncomeForm({
   cashName,
   setCashName,
 }: IAddIncomeForm) {
+  const { transactions } = useTransactions();
   async function handleSave() {
     await addCashToDb(false);
     setCashName("");
@@ -53,6 +57,13 @@ export default function AddIncomeForm({
         keyboardShouldPersistTaps="handled"
       >
         <View className="w-full max-w-md gap-4">
+          <SuggestionChips
+            suggestions={getNoteSuggestions(transactions, { types: ["CASH"], unlinkedOnly: true }).map((n) => ({
+              label: n,
+              value: n,
+            }))}
+            onSelect={setCashName}
+          />
           <Input
             id="newCashName"
             surface="light"
@@ -60,6 +71,17 @@ export default function AddIncomeForm({
             value={cashName}
             onChange={(e) => setCashName(e)}
             placeholder="Income source (optional)"
+          />
+          <SuggestionChips
+            suggestions={getAmountSuggestions(transactions, {
+              types: ["CASH"],
+              unlinkedOnly: true,
+              defaults: [20, 50, 100],
+            }).map((a) => ({
+              label: `$${a.toFixed(2)}`,
+              value: String(a),
+            }))}
+            onSelect={(v) => setCashAmount(Number(v))}
           />
           <MoneyInput
             surface="light"

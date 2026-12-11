@@ -12,6 +12,8 @@ import Spacer from "../Spacer";
 import BackButton from "../Nav/BackButton";
 import MoneyInput from "../Payments/MoneyInput";
 import Input from "../Input";
+import SuggestionChips from "../SuggestionChips";
+import { getAmountSuggestions, getNoteSuggestions } from "../../util/transactionSuggestions";
 import AddCashToEnvelopeForm from "../Forms/AddCashToEnvelopeForm";
 import GiveAndTake from "../Payments/GiveAndTake";
 import MainEnvelope from "./MainNvelope";
@@ -41,6 +43,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
 
   const [activeView, setActiveView] = useState<BigEnvelopeView>("main");
   const [transactions, setTransactions] = useState<NvelopesTransaction[]>([]);
+  const [allTransactions, setAllTransactions] = useState<NvelopesTransaction[]>([]);
   const [amount, setAmount] = useState(0);
   const [spendNote, setSpendNote] = useState("");
 
@@ -50,6 +53,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
     async function getEnvelopeTransactions() {
       const allTransactions = await getTransactions(activeBudgetId!);
       if (cancelled) return;
+      setAllTransactions(allTransactions);
       const filteredTransactions = allTransactions.filter(
         (t) => t.nvelopeOrPaymentId === envelope.id || t.secondaryNvelopeOrPaymentId === envelope.id,
       );
@@ -62,6 +66,10 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   }, [activeBudgetId, envelope.id, envelope.total, envelope.spent]);
 
   const envelopeRemainder = envelope.total - envelope.spent;
+  const spendAmountSuggestions = getAmountSuggestions(allTransactions, { envelopeId: envelope.id }).filter(
+    (a) => envelopeRemainder <= 0 || a <= envelopeRemainder,
+  );
+  const spendNoteSuggestions = getNoteSuggestions(allTransactions, { envelopeId: envelope.id, types: ["SPEND"] });
 
   function returnToEnvelope() {
     setAmount(0);
@@ -133,12 +141,20 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
             contentContainerClassName="flex-grow justify-center items-center px-4 pb-8 gap-4"
             keyboardShouldPersistTaps="handled"
           >
+            <SuggestionChips
+              suggestions={spendAmountSuggestions.map((a) => ({ label: `$${a.toFixed(2)}`, value: String(a) }))}
+              onSelect={(v) => setAmount(Number(v))}
+            />
             <View
               className={`${envelopeRemainder - amount < 0 ? "bg-my-red-dark" : "bg-my-blue-dark"} w-[90%] rounded-md p-6`}
             >
               <MoneyInput value={amount} onChange={(n) => setAmount(n)} />
             </View>
 
+            <SuggestionChips
+              suggestions={spendNoteSuggestions.map((n) => ({ label: n, value: n }))}
+              onSelect={setSpendNote}
+            />
             <Input surface="light" placeholder="Reason (optional)" value={spendNote} onChange={setSpendNote} />
 
             <View className="w-full items-center gap-2">
