@@ -80,6 +80,7 @@ export default function Transactions({ transactions, onClose, embedded = false }
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<CategoryFilter>("ALL");
   const [range, setRange] = useState<RangeFilter>("ALL");
+  const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set());
 
   function getCategory(t: NvelopesTransaction): Exclude<CategoryFilter, "ALL"> {
     const linkedId = t.nvelopeOrPaymentId;
@@ -96,6 +97,7 @@ export default function Transactions({ transactions, onClose, embedded = false }
     const rangeStart =
       range === "WEEK" ? startOfDay(subDays(new Date(), 6)) : range === "MONTH" ? startOfDay(subDays(new Date(), 29)) : null;
     const filtered = transactions.filter((t) => {
+      if (deletedIds.has(t.id)) return false;
       if (category !== "ALL" && getCategory(t) !== category) return false;
       if (rangeStart && t.createdAt.toMillis() < rangeStart.getTime()) return false;
       return true;
@@ -128,7 +130,7 @@ export default function Transactions({ transactions, onClose, embedded = false }
       if (score >= 0) scored.push({ t, score });
     }
     return scored.sort((a, b) => b.score - a.score || b.t.createdAt.toMillis() - a.t.createdAt.toMillis()).map((s) => s.t);
-  }, [transactions, query, envelopes, payments, user, category, range]);
+  }, [transactions, query, envelopes, payments, user, category, range, deletedIds]);
 
   const filtering = query.trim().length > 0 || category !== "ALL" || range !== "ALL";
   const rows =
@@ -139,7 +141,9 @@ export default function Transactions({ transactions, onClose, embedded = false }
         </MyText>
       </View>
     ) : (
-      sorted.map((t) => <TinyTransaction t={t} key={t.id} />)
+      sorted.map((t) => (
+        <TinyTransaction t={t} key={t.id} onDeleted={(id) => setDeletedIds((prev) => new Set(prev).add(id))} />
+      ))
     );
 
   const searchBar = (

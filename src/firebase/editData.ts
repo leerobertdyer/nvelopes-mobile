@@ -38,6 +38,17 @@ export async function addTransaction(t: NvelopesTransaction, budgetId: string) {
   }
 }
 
+/** Deletes a transaction record only; it does not undo the spend/payment it logged. */
+export async function deleteTransaction(transactionId: string, budgetId: string): Promise<boolean> {
+  try {
+    await firestore().collection(`budgets/${budgetId}/transactions`).doc(transactionId).delete();
+    return true;
+  } catch (error) {
+    console.error("Error deleting transaction: ", error);
+    return false;
+  }
+}
+
 export async function editDatabaseWithTransaction<T>({
   t,
   budgetId,

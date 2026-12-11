@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import BigTransaction from "./BigTransaction";
 import { useState } from "react";
 
-export default function TinyTransaction({ t }: { t: NvelopesTransaction }) {
+export default function TinyTransaction({ t, onDeleted }: { t: NvelopesTransaction; onDeleted?: (id: string) => void }) {
   const [showTransactionModal, setShowTransactionModal] = useState(false);
   const [transactionToEdit, setTransactionToEdit] = useState<NvelopesTransaction | null>(null);
 
@@ -19,7 +19,8 @@ export default function TinyTransaction({ t }: { t: NvelopesTransaction }) {
     setTransactionToEdit(null);
   }
 
-  if (showTransactionModal && transactionToEdit) return <BigTransaction t={transactionToEdit} onClose={resetState} />;
+  if (showTransactionModal && transactionToEdit)
+    return <BigTransaction t={transactionToEdit} onClose={resetState} onDeleted={() => onDeleted?.(t.id)} />;
 
   return (
     <Pressable onPress={() => handleSelectTransaction(t)} className="border-b border-my-black-dark/15">
