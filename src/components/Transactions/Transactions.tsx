@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
-import { format } from "date-fns";
+import { Pressable, ScrollView, View } from "react-native";
+import { format, startOfDay, subDays } from "date-fns";
 import { NvelopesTransaction } from "../../types";
 import TinyTransaction from "./TinyTransaction";
 import Btn from "../Buttons/Btn";
@@ -31,6 +31,32 @@ function isSubsequence(needle: string, haystack: string): boolean {
   return needle.length === 0;
 }
 
+type CategoryFilter = "ALL" | "ENVELOPES" | "PAYMENTS" | "CASH" | "OTHER";
+type RangeFilter = "ALL" | "WEEK" | "MONTH";
+
+const PAYMENT_TYPES = new Set(["PAID", "EXTRA", "SNOWBALL", "PAID_OFF"]);
+
+function FilterChip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      className={`rounded-full border px-2.5 py-1 ${selected ? "bg-my-green-dark border-my-green-dark" : "bg-white border-my-black-light"}`}
+    >
+      <MyText className={`text-[11px] font-bold ${selected ? "text-my-white-light" : "text-my-black-light"}`}>{label}</MyText>
+    </Pressable>
+  );
+}
+
 /** Higher is a better match; -1 means no match. Every query token must match somewhere. */
 function scoreMatch(haystack: string, query: string): number {
   let score = 0;
@@ -52,9 +78,29 @@ export default function Transactions({ transactions, onClose, embedded = false }
   const { envelopes, payments } = useDatabase();
   const { user } = useAuth();
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<CategoryFilter>("ALL");
+  const [range, setRange] = useState<RangeFilter>("ALL");
+
+  function getCategory(t: NvelopesTransaction): Exclude<CategoryFilter, "ALL"> {
+    const linkedId = t.nvelopeOrPaymentId;
+    if (linkedId) {
+      if (envelopes.some((e) => e.id === linkedId)) return "ENVELOPES";
+      if (payments.some((p) => p.id === linkedId || linkedId.startsWith(`${p.id}-`))) return "PAYMENTS";
+    }
+    if (PAYMENT_TYPES.has(t.type)) return "PAYMENTS";
+    if (t.type === "CASH" || t.type === "SPEND") return "CASH";
+    return "OTHER";
+  }
 
   const sorted = useMemo(() => {
-    const byDate = [...transactions].sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+    const rangeStart =
+      range === "WEEK" ? startOfDay(subDays(new Date(), 6)) : range === "MONTH" ? startOfDay(subDays(new Date(), 29)) : null;
+    const filtered = transactions.filter((t) => {
+      if (category !== "ALL" && getCategory(t) !== category) return false;
+      if (rangeStart && t.createdAt.toMillis() < rangeStart.getTime()) return false;
+      return true;
+    });
+    const byDate = [...filtered].sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
     const q = normalize(query);
     if (!q) return byDate;
 
@@ -82,14 +128,14 @@ export default function Transactions({ transactions, onClose, embedded = false }
       if (score >= 0) scored.push({ t, score });
     }
     return scored.sort((a, b) => b.score - a.score || b.t.createdAt.toMillis() - a.t.createdAt.toMillis()).map((s) => s.t);
-  }, [transactions, query, envelopes, payments, user]);
+  }, [transactions, query, envelopes, payments, user, category, range]);
 
-  const searching = query.trim().length > 0;
+  const filtering = query.trim().length > 0 || category !== "ALL" || range !== "ALL";
   const rows =
     sorted.length === 0 ? (
       <View className="py-6 px-4 items-center bg-my-white-light">
         <MyText className="text-my-black-light text-sm text-center">
-          {searching ? "No transactions match your search." : "No transactions yet."}
+          {filtering ? "No transactions match your search/filters." : "No transactions yet."}
         </MyText>
       </View>
     ) : (
@@ -102,6 +148,23 @@ export default function Transactions({ transactions, onClose, embedded = false }
     </View>
   );
 
+  const filters = (
+    <View className="px-3 py-2 bg-my-white-light border-b border-my-black-dark/15 gap-1.5">
+      <View className="flex-row flex-wrap gap-1.5">
+        <FilterChip label="All" selected={category === "ALL"} onPress={() => setCategory("ALL")} />
+        <FilterChip label="Envelopes" selected={category === "ENVELOPES"} onPress={() => setCategory("ENVELOPES")} />
+        <FilterChip label="Payments" selected={category === "PAYMENTS"} onPress={() => setCategory("PAYMENTS")} />
+        <FilterChip label="Cash" selected={category === "CASH"} onPress={() => setCategory("CASH")} />
+        <FilterChip label="Other" selected={category === "OTHER"} onPress={() => setCategory("OTHER")} />
+      </View>
+      <View className="flex-row flex-wrap gap-1.5">
+        <FilterChip label="All time" selected={range === "ALL"} onPress={() => setRange("ALL")} />
+        <FilterChip label="Last 7 days" selected={range === "WEEK"} onPress={() => setRange("WEEK")} />
+        <FilterChip label="Last 30 days" selected={range === "MONTH"} onPress={() => setRange("MONTH")} />
+      </View>
+    </View>
+  );
+
   if (embedded) {
     return (
       <View className="w-full rounded-md border-2 border-my-black-dark overflow-hidden bg-white">
@@ -109,6 +172,7 @@ export default function Transactions({ transactions, onClose, embedded = false }
           <MyText className="text-my-white-light text-sm font-bold">All transactions</MyText>
         </View>
         {searchBar}
+        {filters}
         {rows}
       </View>
     );
@@ -118,6 +182,7 @@ export default function Transactions({ transactions, onClose, embedded = false }
     <View className="w-full gap-4">
       <ScrollView contentContainerClassName="justify-center" className="h-fit w-full">
         {searchBar}
+        {filters}
         {rows}
       </ScrollView>
       {onClose && <Btn color="red" text="Back" onPress={onClose} />}
