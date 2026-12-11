@@ -50,7 +50,7 @@ function FilterChip({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      className={`rounded-full border px-2.5 py-1 ${selected ? "bg-my-green-dark border-my-green-dark" : "bg-white border-my-black-light"}`}
+      className={`rounded-md border px-2.5 py-1 ${selected ? "bg-my-green-dark border-my-green-dark" : "bg-white border-my-black-light"}`}
     >
       <MyText className={`text-[11px] font-bold ${selected ? "text-my-white-light" : "text-my-black-light"}`}>{label}</MyText>
     </Pressable>
@@ -154,14 +154,14 @@ export default function Transactions({ transactions, onClose, embedded = false }
 
   const filters = (
     <View className="px-3 py-2 bg-my-white-light border-b border-my-black-dark/15 gap-1.5">
-      <View className="flex-row flex-wrap gap-1.5">
+      <View className="flex-row flex-wrap gap-1.5 justify-center">
         <FilterChip label="All" selected={category === "ALL"} onPress={() => setCategory("ALL")} />
         <FilterChip label="Envelopes" selected={category === "ENVELOPES"} onPress={() => setCategory("ENVELOPES")} />
         <FilterChip label="Payments" selected={category === "PAYMENTS"} onPress={() => setCategory("PAYMENTS")} />
         <FilterChip label="Cash" selected={category === "CASH"} onPress={() => setCategory("CASH")} />
         <FilterChip label="Other" selected={category === "OTHER"} onPress={() => setCategory("OTHER")} />
       </View>
-      <View className="flex-row flex-wrap gap-1.5">
+      <View className="flex-row flex-wrap gap-1.5 justify-center">
         <FilterChip label="All time" selected={range === "ALL"} onPress={() => setRange("ALL")} />
         <FilterChip label="Last 7 days" selected={range === "WEEK"} onPress={() => setRange("WEEK")} />
         <FilterChip label="Last 30 days" selected={range === "MONTH"} onPress={() => setRange("MONTH")} />

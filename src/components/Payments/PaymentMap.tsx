@@ -239,7 +239,6 @@ export default function PaymentMap({
   return (
     <View className="h-fit w-full mb-2">
       <View className="p-4 pb-4">
-        <MyText className="text-sm font-bold text-my-black-dark mb-2">{`All bills (${allBillsCount})`}</MyText>
 
         <BillSection title={`Monthly (${monthlyItems.length})`} summary={`$${sumPaymentAmounts(monthlyBillsRaw).toFixed(2)}/mo`} defaultOpen={false}>
           {renderItems(monthlyItems, "No recurring monthly bills or active debts.")}
