@@ -11,6 +11,7 @@ import Loading from "../Loading";
 import Spacer from "../Spacer";
 import BackButton from "../Nav/BackButton";
 import MoneyInput from "../Payments/MoneyInput";
+import Input from "../Input";
 import AddCashToEnvelopeForm from "../Forms/AddCashToEnvelopeForm";
 import GiveAndTake from "../Payments/GiveAndTake";
 import MainEnvelope from "./MainNvelope";
@@ -41,6 +42,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   const [activeView, setActiveView] = useState<BigEnvelopeView>("main");
   const [transactions, setTransactions] = useState<NvelopesTransaction[]>([]);
   const [amount, setAmount] = useState(0);
+  const [spendNote, setSpendNote] = useState("");
 
   useEffect(() => {
     if (!activeBudgetId) return;
@@ -61,17 +63,18 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
 
   function returnToEnvelope() {
     setAmount(0);
+    setSpendNote("");
     setActiveView("main");
   }
 
   async function handleSpend(spendAll?: boolean) {
     const amountToSpend = spendAll ? envelopeRemainder : amount;
-    const ok = await spendFromEnvelope(envelope, amountToSpend);
+    const ok = await spendFromEnvelope(envelope, amountToSpend, spendNote);
     if (ok) handleBack();
   }
 
-  async function handleAddCash(amountToAdd: number) {
-    const ok = await addCashToEnvelope(envelope, amountToAdd);
+  async function handleAddCash(amountToAdd: number, note?: string) {
+    const ok = await addCashToEnvelope(envelope, amountToAdd, note);
     if (ok) handleBack();
   }
 
@@ -133,6 +136,8 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
             >
               <MoneyInput value={amount} onChange={(n) => setAmount(n)} />
             </View>
+
+            <Input surface="light" placeholder="Reason (optional)" value={spendNote} onChange={setSpendNote} />
 
             <View className="w-full items-center gap-2">
               <Btn

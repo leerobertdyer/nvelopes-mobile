@@ -4,6 +4,7 @@ import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { roundDollars } from "../../util/bankStyleMoney";
 import { Nvelope } from "../../types";
 import Btn from "../Buttons/Btn";
+import Input from "../Input";
 import MoneyInput from "../Payments/MoneyInput";
 import ActionButtonBar from "../Buttons/ActionButtonBar";
 import NvelopeHeader from "../Nvelopes/NvelopeHeader";
@@ -11,13 +12,14 @@ import Spacer from "../Spacer";
 
 interface AddCashToEnvelopeFormProps {
   envelope: Nvelope;
-  addCashToEnvelope: (amount: number) => Promise<void>;
+  addCashToEnvelope: (amount: number, note?: string) => Promise<void>;
   handleBack: () => void;
 }
 
 export default function AddCashToEnvelopeForm({ envelope, addCashToEnvelope, handleBack }: AddCashToEnvelopeFormProps) {
   const { totalSpendingBudget } = useDatabase();
   const [cashAmount, setCashAmount] = useState(0);
+  const [note, setNote] = useState("");
 
   return (
     <View className="flex-1 w-full bg-my-white-light">
@@ -39,17 +41,19 @@ export default function AddCashToEnvelopeForm({ envelope, addCashToEnvelope, han
           <MoneyInput id="add-cash-amount" label="" value={cashAmount} onChange={setCashAmount} placeholder="Amount" />
         </View>
 
+        <Input surface="light" placeholder="Source (optional)" value={note} onChange={setNote} />
+
         <View className="w-full items-center gap-2">
           <Btn
             text={cashAmount > 0 ? `Add $${cashAmount.toFixed(2)}` : "Add"}
-            onPress={() => addCashToEnvelope(cashAmount)}
+            onPress={() => addCashToEnvelope(cashAmount, note)}
             color="green"
             disabled={cashAmount <= 0}
           />
           {totalSpendingBudget > 0 && (
             <Btn
               text={`Add all $${totalSpendingBudget.toFixed(2)}`}
-              onPress={() => addCashToEnvelope(totalSpendingBudget)}
+              onPress={() => addCashToEnvelope(totalSpendingBudget, note)}
               color="gold"
             />
           )}

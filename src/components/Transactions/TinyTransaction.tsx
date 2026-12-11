@@ -31,7 +31,7 @@ export default function TinyTransaction({ t }: { t: NvelopesTransaction }) {
           </View>
         </View>
         <MyText className={`flex-1 underline text-my-blue-dark text-sm`} numberOfLines={1}>
-          {t.description}
+          {t.note ? `${t.description} — ${t.note}` : t.description}
         </MyText>
       </View>
     </Pressable>

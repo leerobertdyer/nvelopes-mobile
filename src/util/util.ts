@@ -992,3 +992,16 @@ export function getPayPeriodsUntilDate(payDate: Timestamp, payPeriodInterval: In
 export function createTransactionId(user: User) {
   return `${new Date().getTime()}-${user.uid.slice(0, 6)}-${Math.random().toString(36).slice(2, 8)}`;
 }
+
+/** Display label for a transaction's author: "You", their name, or the part of their email before @. */
+export function getTransactionActorLabel(
+  t: { createdBy: string; createdByUid?: string; createdByName?: string },
+  currentUser?: { uid: string; email: string | null } | null,
+): string {
+  if (currentUser && (t.createdByUid === currentUser.uid || t.createdBy === currentUser.email || t.createdBy === currentUser.uid)) {
+    return "You";
+  }
+  if (t.createdByName && t.createdByName !== t.createdBy) return t.createdByName;
+  const at = t.createdBy.indexOf("@");
+  return at > 0 ? t.createdBy.slice(0, at) : t.createdBy;
+}

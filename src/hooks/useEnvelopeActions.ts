@@ -62,7 +62,7 @@ export function useEnvelopeActions() {
     }
   }
 
-  async function spendFromEnvelope(envelope: Nvelope, amountToSpend: number): Promise<boolean> {
+  async function spendFromEnvelope(envelope: Nvelope, amountToSpend: number, note?: string): Promise<boolean> {
     if (amountToSpend <= 0 || !user || !activeBudgetId) return false;
     if (Math.round((envelope.spent + amountToSpend) * 100) > Math.round(envelope.total * 100)) {
       Toast.show({
@@ -73,7 +73,8 @@ export function useEnvelopeActions() {
     }
 
     const newEnvelopes = envelopes.map((n) => (n.id === envelope.id ? { ...n, spent: n.spent + amountToSpend } : n));
-    const spendDesc = `${user.email} spent $${amountToSpend} from ${envelope.name}`;
+    const spendDesc = `Spent $${amountToSpend} from ${envelope.name}`;
+    const trimmedNote = note?.trim();
     setEnvelopes(newEnvelopes);
     setLoadingText(`Spending from ${envelope.name}...`);
     try {
@@ -82,6 +83,7 @@ export function useEnvelopeActions() {
           id: createTransactionId(user),
           type: "SPEND",
           description: spendDesc,
+          ...(trimmedNote ? { note: trimmedNote } : {}),
           nvelopeOrPaymentId: envelope.id,
           amount: amountToSpend,
           createdAt: firestore.Timestamp.now(),
@@ -103,7 +105,7 @@ export function useEnvelopeActions() {
     }
   }
 
-  async function addCashToEnvelope(envelope: Nvelope, amountToAdd: number): Promise<boolean> {
+  async function addCashToEnvelope(envelope: Nvelope, amountToAdd: number, note?: string): Promise<boolean> {
     const n = envelopes.find((e) => e.id === envelope.id);
     if (!n || amountToAdd <= 0 || !user || !activeBudgetId) return false;
     setLoadingText("Filling Nvelope...");
@@ -115,6 +117,7 @@ export function useEnvelopeActions() {
           id: createTransactionId(user),
           type: "FILL",
           description: `Added $${amountToAdd} to ${n.name}`,
+          ...(note?.trim() ? { note: note.trim() } : {}),
           nvelopeOrPaymentId: n.id,
           amount: amountToAdd,
           createdAt: firestore.Timestamp.now(),
@@ -147,7 +150,8 @@ export function useEnvelopeActions() {
         t: {
           id: createTransactionId(user),
           type: isSpending ? "SPEND" : "EDIT",
-          description: spendDesc || `Manually edited ${n.name}.`,
+          description: isSpending && amount !== undefined ? `Spent $${amount} from ${n.name}` : `Manually edited ${n.name}.`,
+          ...(isSpending && spendDesc?.trim() ? { note: spendDesc.trim() } : {}),
           nvelopeOrPaymentId: n.id,
           ...(amount !== undefined && { amount }),
           createdAt: firestore.Timestamp.now(),
@@ -357,7 +361,7 @@ export function useEnvelopeActions() {
         t: {
           id: createTransactionId(user),
           type: "TAKE",
-          description: `${user.email ?? user.uid} took $${amount} from "${sourceEnvelope.name}" and put it in "${targetEnvelope.name}"`,
+          description: `Took $${amount} from "${sourceEnvelope.name}" and put it in "${targetEnvelope.name}"`,
           nvelopeOrPaymentId: targetEnvelope.id,
           amount,
           createdAt: firestore.Timestamp.now(),

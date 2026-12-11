@@ -1,5 +1,6 @@
 import type { Payment, Nvelope, Interval, NvelopesTransaction } from "../types";
 import firestore, { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
+import auth from "@react-native-firebase/auth";
 import type { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { budgetDataRef } from "./budgets";
 import { cleanPaymentsForFirebase } from "../util/util";
@@ -22,7 +23,16 @@ function isPermissionDeniedError(error: unknown): boolean {
 
 export async function addTransaction(t: NvelopesTransaction, budgetId: string) {
   try {
-    await firestore().collection(`budgets/${budgetId}/transactions`).doc(t.id).set(t);
+    // Snapshot the actor here so every call site gets uid/name without repeating it.
+    const currentUser = auth().currentUser;
+    const enriched: NvelopesTransaction = currentUser
+      ? {
+          ...t,
+          createdByUid: t.createdByUid ?? currentUser.uid,
+          createdByName: t.createdByName ?? (currentUser.displayName?.trim() || t.createdBy),
+        }
+      : t;
+    await firestore().collection(`budgets/${budgetId}/transactions`).doc(enriched.id).set(enriched);
   } catch (error) {
     console.error("Error adding transaction: ", error);
   }

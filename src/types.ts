@@ -30,6 +30,11 @@ export interface NvelopesTransaction {
   type: NvelopesTransactionType;
   createdAt: Timestamp;
   createdBy: string;
+  /** Actor snapshot at write time; legacy rows only have the email in createdBy. */
+  createdByUid?: string;
+  createdByName?: string;
+  /** Optional free-text reason, e.g. what a spend was for or where cash came from. */
+  note?: string;
   amount?: number;
   description?: string;
   modifiedAt?: Timestamp;

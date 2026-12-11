@@ -405,6 +405,9 @@ export default function Debt() {
     const originalPayment = payments.find((p) => p.id === debt.id);
     if (!originalPayment) return;
 
+    const occurrenceDate = virtualPayment.dueDate.toDate();
+    const nowPaid = !deriveIsPaid(originalPayment, occurrenceDate);
+
     const updatedPayment = computeUpdatedPayment(originalPayment, virtualPayment);
     let updatedPayments = payments.map((p) => (p.id === debt.id ? updatedPayment : p));
 
@@ -437,7 +440,8 @@ export default function Debt() {
         id: createTransactionId(user),
         type: "PAID",
         createdAt: firestore.Timestamp.now(),
-        description: `Toggled "${updatedPayment.name}" Paid/Unpaid`,
+        amount: virtualPayment.amount,
+        description: `Marked "${updatedPayment.name}" ${nowPaid ? "paid" : "unpaid"} for ${format(occurrenceDate, "MMM d")} ($${virtualPayment.amount.toFixed(2)})`,
         nvelopeOrPaymentId: updatedPayment.id,
         createdBy: user.email ?? user.uid,
       },

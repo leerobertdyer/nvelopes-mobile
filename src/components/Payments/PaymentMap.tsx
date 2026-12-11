@@ -245,12 +245,12 @@ export default function PaymentMap({
           {renderItems(monthlyItems, "No recurring monthly bills or active debts.")}
         </BillSection>
 
-        <BillSection title={`One-time (${oneTimeItems.length})`} summary={`$${sumPaymentAmounts(oneTimeRaw).toFixed(2)}`} defaultOpen={false}>
-          {renderItems(oneTimeItems, "No upcoming one-time payments.")}
-        </BillSection>
-
         <BillSection title={`Yearly (${yearlyItems.length})`} summary={`$${sumPaymentAmounts(yearlyBillsRaw).toFixed(2)}/yr`} defaultOpen={false}>
           {renderItems(yearlyItems, "No yearly bills.")}
+        </BillSection>
+
+        <BillSection title={`One-time (${oneTimeItems.length})`} summary={`$${sumPaymentAmounts(oneTimeRaw).toFixed(2)}`} defaultOpen={false}>
+          {renderItems(oneTimeItems, "No upcoming one-time payments.")}
         </BillSection>
 
         <BillSection title={`This period (${thisPeriodItems.length})`} summary={`$${thisPeriodUnpaidTotal.toFixed(2)} due`} defaultOpen>

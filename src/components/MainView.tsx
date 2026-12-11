@@ -12,6 +12,7 @@ import firestore from "@react-native-firebase/firestore";
 import {
   applyPayoffSurplusToTarget,
   createTransactionId,
+  deriveIsPaid,
   getRemainingDebtsForSnowball,
   getVirtualPaymentsForCurrentPeriod,
   pruneCompletedOneTimePayments,
@@ -21,7 +22,7 @@ import {
 } from "../util/util";
 import { roundDollars } from "../util/bankStyleMoney";
 import Loading from "./Loading";
-import { startOfDay } from "date-fns";
+import { format, startOfDay } from "date-fns";
 import AddIncomeForm from "./Forms/AddIncomeForm";
 import { useDatabase } from "../context/DatabaseContext/useDatabase";
 import { useAuth } from "../context/AuthContext/useAuth";
@@ -379,6 +380,8 @@ export default function MainView() {
     const originalPayment = payments.find((p) => p.id === originalId);
     if (!originalPayment) return;
 
+    const occurrenceDate = virtualPayment.dueDate.toDate();
+    const nowPaid = !deriveIsPaid(originalPayment, occurrenceDate);
     const updatedPayment = computeUpdatedPayment(originalPayment, virtualPayment);
     let updatedPayments: Payment[] = payments.map((p) => (p.id === originalId ? updatedPayment : p));
 
@@ -395,7 +398,8 @@ export default function MainView() {
         id: createTransactionId(user),
         type: "PAID",
         createdAt: firestore.Timestamp.now(),
-        description: `Toggled "${updatedPayment?.name}" Paid/Unpaid `,
+        amount: virtualPayment.amount,
+        description: `Marked "${updatedPayment.name}" ${nowPaid ? "paid" : "unpaid"} for ${format(occurrenceDate, "MMM d")} ($${virtualPayment.amount.toFixed(2)})`,
         nvelopeOrPaymentId: updatedPayment.id,
         createdBy: user.email ?? user.uid,
       },
@@ -425,6 +429,7 @@ export default function MainView() {
         id: createTransactionId(user),
         type: spending ? "SPEND" : "CASH",
         amount: cashAmount,
+        ...(cashName.trim() ? { note: cashName.trim() } : {}),
         description: spending ? `Spent Cash Reason: ${cashName}` : `Added Cash: ${cashName}`,
         createdAt: firestore.Timestamp.now(),
         createdBy: user.email ?? user.uid,
