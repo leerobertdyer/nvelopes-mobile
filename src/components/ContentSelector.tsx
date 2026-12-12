@@ -11,6 +11,10 @@ export default function ContentSelector({
   content,
   setContent,
 }: IContentSelector) {
+  function select(next: ViewContent) {
+    if (next !== content) setContent(next);
+  }
+
   const mainView =
     content === "NVELOPES" ||
     content === "BILLS" ||
@@ -26,7 +30,7 @@ export default function ContentSelector({
             <Pressable
               className={`justify-center px-2 w-[50%]
                 ${content === "NVELOPES" && "rounded-tl-xl bg-my-white-dark"}`}
-              onPress={() => setContent("NVELOPES")}
+              onPress={() => select("NVELOPES")}
             >
               <MyText numberOfLines={1} className="text-center">
                 Nvelopes
@@ -37,7 +41,7 @@ export default function ContentSelector({
             <Pressable
               className={`justify-center px-2 w-[50%]
                 ${content === "BILLS" && "rounded-tr-xl bg-my-white-dark"}`}
-              onPress={() => setContent("BILLS")}
+              onPress={() => select("BILLS")}
             >
               <MyText numberOfLines={1} className="text-center">
                 Bills
@@ -49,7 +53,7 @@ export default function ContentSelector({
           <View className="flex-row justify-around bg-my-white-base h-[2.5rem] w-full">
             <Pressable
               className={`justify-center px-2 w-[50%] ${content === "DEBT" && "bg-my-white-dark"}`}
-              onPress={() => setContent("DEBT")}
+              onPress={() => select("DEBT")}
             >
               <MyText numberOfLines={1} className="text-center">
                 Debt
@@ -58,7 +62,7 @@ export default function ContentSelector({
             <View className="h-full w-[1px] bg-black" />
             <Pressable
               className={`justify-center px-2 w-[50%] ${content === "SETTINGS" && "bg-my-white-dark"}`}
-              onPress={() => setContent("SETTINGS")}
+              onPress={() => select("SETTINGS")}
             >
               <MyText numberOfLines={1} className="text-center">
                 Settings
@@ -70,7 +74,7 @@ export default function ContentSelector({
             className={`justify-center h-[2.5rem] w-full rounded-b-xl ${
               content === "TRANSACTIONS" ? "bg-my-white-dark" : "bg-my-white-base"
             }`}
-            onPress={() => setContent("TRANSACTIONS")}
+            onPress={() => select("TRANSACTIONS")}
           >
             <MyText numberOfLines={1} className="text-center font-semibold">
               Transactions
@@ -82,7 +86,7 @@ export default function ContentSelector({
           <Pressable
             className={`justify-center px-2 w-[50%]
             ${content === "BUDGET" && "rounded-tl-xl bg-my-white-dark"}`}
-            onPress={() => setContent("BUDGET")}
+            onPress={() => select("BUDGET")}
           >
             <MyText numberOfLines={1} className="text-center">
               Budget
@@ -91,7 +95,7 @@ export default function ContentSelector({
           <Pressable
             className={`justify-center px-2 w-[50%]
             ${content === "ACCOUNT" && "rounded-tr-xl bg-my-white-dark"}`}
-            onPress={() => setContent("ACCOUNT")}
+            onPress={() => select("ACCOUNT")}
           >
             <MyText numberOfLines={1} className="text-center">
               Account

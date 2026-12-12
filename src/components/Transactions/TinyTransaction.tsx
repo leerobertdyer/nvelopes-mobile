@@ -3,9 +3,11 @@ import { NvelopesTransaction } from "../../types";
 import { MyText } from "../MyText";
 import { format } from "date-fns";
 import BigTransaction from "./BigTransaction";
-import { useState } from "react";
+import { memo, useState } from "react";
+import { getTransactionDescription } from "../../util/util";
 
-export default function TinyTransaction({ t, onDeleted }: { t: NvelopesTransaction; onDeleted?: (id: string) => void }) {
+function TinyTransaction({ t, onDeleted }: { t: NvelopesTransaction; onDeleted?: (id: string) => void }) {
+  const description = getTransactionDescription(t);
   const [showTransactionModal, setShowTransactionModal] = useState(false);
   const [transactionToEdit, setTransactionToEdit] = useState<NvelopesTransaction | null>(null);
 
@@ -32,9 +34,11 @@ export default function TinyTransaction({ t, onDeleted }: { t: NvelopesTransacti
           </View>
         </View>
         <MyText className={`flex-1 underline text-my-blue-dark text-sm`} numberOfLines={1}>
-          {t.note ? `${t.description} — ${t.note}` : t.description}
+          {t.note ? `${description} — ${t.note}` : description}
         </MyText>
       </View>
     </Pressable>
   );
 }
+
+export default memo(TinyTransaction);

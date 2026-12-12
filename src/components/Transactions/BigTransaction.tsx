@@ -9,7 +9,7 @@ import ConfirmOverlay from "../ConfirmOverlay";
 import { useAuth } from "../../context/AuthContext/useAuth";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import { deleteTransaction } from "../../firebase/editData";
-import { getTransactionActorLabel } from "../../util/util";
+import { getTransactionActorLabel, getTransactionDescription } from "../../util/util";
 
 export default function BigTransaction({
   t,
@@ -53,7 +53,7 @@ export default function BigTransaction({
         <View className="gap-1 items-center">
           <MyText className="text-my-black-dark">{format(workingTimestamp.toDate(), "MM/dd/yyyy")}</MyText>
           <MyText className="text-my-black-dark">{actor}</MyText>
-          <MyText className="text-center text-my-black-dark text-sm">{t.description}</MyText>
+          <MyText className="text-center text-my-black-dark text-sm">{getTransactionDescription(t)}</MyText>
           {t.note ? (
             <MyText className="text-center text-my-black-light text-sm">{`Reason: ${t.note}`}</MyText>
           ) : null}

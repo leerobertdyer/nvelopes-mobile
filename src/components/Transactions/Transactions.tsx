@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { format, startOfDay, subDays } from "date-fns";
 import { NvelopesTransaction } from "../../types";
@@ -30,6 +30,8 @@ function isSubsequence(needle: string, haystack: string): boolean {
   }
   return needle.length === 0;
 }
+
+const PAGE_SIZE = 30;
 
 type CategoryFilter = "ALL" | "ENVELOPES" | "PAYMENTS" | "CASH" | "OTHER";
 type RangeFilter = "ALL" | "WEEK" | "MONTH";
@@ -81,6 +83,15 @@ export default function Transactions({ transactions, onClose, embedded = false }
   const [category, setCategory] = useState<CategoryFilter>("ALL");
   const [range, setRange] = useState<RangeFilter>("ALL");
   const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set());
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [query, category, range]);
+
+  const handleDeleted = useCallback((id: string) => {
+    setDeletedIds((prev) => new Set(prev).add(id));
+  }, []);
 
   function getCategory(t: NvelopesTransaction): Exclude<CategoryFilter, "ALL"> {
     const linkedId = t.nvelopeOrPaymentId;
@@ -141,10 +152,18 @@ export default function Transactions({ transactions, onClose, embedded = false }
         </MyText>
       </View>
     ) : (
-      sorted.map((t) => (
-        <TinyTransaction t={t} key={t.id} onDeleted={(id) => setDeletedIds((prev) => new Set(prev).add(id))} />
-      ))
+      sorted
+        .slice(0, visibleCount)
+        .map((t) => (
+          <TinyTransaction t={t} key={t.id} onDeleted={handleDeleted} />
+        ))
     );
+
+  const showMore = sorted.length > visibleCount && (
+    <Pressable onPress={() => setVisibleCount((c) => c + PAGE_SIZE)} className="py-3 px-4 items-center bg-my-white-light">
+      <MyText className="text-my-blue-dark underline text-sm">{`Show more (${sorted.length - visibleCount} left)`}</MyText>
+    </Pressable>
+  );
 
   const searchBar = (
     <View className="px-3 py-2 bg-my-white-light border-b border-my-black-dark/15">
@@ -178,6 +197,7 @@ export default function Transactions({ transactions, onClose, embedded = false }
         {searchBar}
         {filters}
         {rows}
+        {showMore}
       </View>
     );
   }
@@ -188,6 +208,7 @@ export default function Transactions({ transactions, onClose, embedded = false }
         {searchBar}
         {filters}
         {rows}
+        {showMore}
       </ScrollView>
       {onClose && <Btn color="red" text="Back" onPress={onClose} />}
     </View>

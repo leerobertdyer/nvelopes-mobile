@@ -83,8 +83,8 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
     if (ok) handleBack();
   }
 
-  async function handleAddCash(amountToAdd: number, note?: string) {
-    const ok = await addCashToEnvelope(envelope, amountToAdd, note);
+  async function handleAddCash(amountToAdd: number) {
+    const ok = await addCashToEnvelope(envelope, amountToAdd);
     if (ok) handleBack();
   }
 

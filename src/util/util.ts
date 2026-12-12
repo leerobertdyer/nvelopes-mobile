@@ -993,6 +993,17 @@ export function createTransactionId(user: User) {
   return `${new Date().getTime()}-${user.uid.slice(0, 6)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** Description without the note, so callers can show the note once instead of twice. */
+export function getTransactionDescription(t: { description?: string; note?: string }): string {
+  let desc = (t.description ?? "").trim();
+  const note = t.note?.trim();
+  if (note) {
+    const escaped = note.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    desc = desc.replace(new RegExp(`\\s*(?:reason\\s*)?[:—-]\\s*${escaped}$`, "i"), "").trim();
+  }
+  return desc.replace(/^Spent Cash Reason:/i, "Spent cash:").replace(/^Added Cash:/i, "Added cash:");
+}
+
 /** Display label for a transaction's author: "You", their name, or the part of their email before @. */
 export function getTransactionActorLabel(
   t: { createdBy: string; createdByUid?: string; createdByName?: string },

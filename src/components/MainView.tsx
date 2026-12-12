@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ViewContent, type Payment } from "../types";
 import {
   addTransaction,
@@ -97,7 +97,9 @@ export default function MainView() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const hasPrunedOneTimeRef = useRef<string | null>(null);
   const onboardingAutoShownRef = useRef(false);
-  const showHeader = content !== "DEBT" && content !== "SETTINGS";
+  // Selector state updates urgently; the heavy tab body renders deferred so taps stay responsive.
+  const deferredContent = useDeferredValue(content);
+  const showHeader = deferredContent !== "DEBT" && deferredContent !== "SETTINGS";
 
   useEffect(() => {
     onboardingAutoShownRef.current = false;
@@ -435,7 +437,7 @@ export default function MainView() {
         type: spending ? "SPEND" : "CASH",
         amount: cashAmount,
         ...(cashName.trim() ? { note: cashName.trim() } : {}),
-        description: spending ? `Spent Cash Reason: ${cashName}` : `Added Cash: ${cashName}`,
+        description: spending ? "Spent cash" : "Added cash",
         createdAt: firestore.Timestamp.now(),
         createdBy: user.email ?? user.uid,
       },
@@ -560,7 +562,6 @@ export default function MainView() {
           </View>
         )}
         <View className="flex-1 min-h-0 w-full bg-whiteitems-center">
-          <DraxProvider>
             <ScrollView
               className="w-full flex-1"
               contentContainerClassName="grow items-center pb-4"
@@ -588,17 +589,19 @@ export default function MainView() {
               </>
             )}
 
-            {content === "NVELOPES" ? (
-              <NvelopesContainer isAdding={isAddingNvelope} onCloseAdd={() => setIsAddingNvelope(false)} />
-            ) : content === "BILLS" ? (
+            {deferredContent === "NVELOPES" ? (
+              <DraxProvider>
+                <NvelopesContainer isAdding={isAddingNvelope} onCloseAdd={() => setIsAddingNvelope(false)} />
+              </DraxProvider>
+            ) : deferredContent === "BILLS" ? (
               <PaymentMap
                 paymentsThisPeriod={paymentsThisPeriod}
                 handleUpdatePaid={handleUpdatePaid}
                 handleEditBill={handleEditPayment}
               />
-            ) : content === "DEBT" ? (
+            ) : deferredContent === "DEBT" ? (
               <Debt />
-            ) : content === "TRANSACTIONS" ? (
+            ) : deferredContent === "TRANSACTIONS" ? (
               <View className="px-4 pt-4 pb-2 w-full">
                 {isLoadingTransactions ? (
                   <MyText className="text-center text-my-black-light text-sm">Loading transactions…</MyText>
@@ -607,12 +610,11 @@ export default function MainView() {
                 )}
               </View>
             ) : (
-              content === "SETTINGS" && (
+              deferredContent === "SETTINGS" && (
                 <SettingsContent settingsTab={settingsTab} onSettingsTabChange={setSettingsTab} />
               )
             )}
             </ScrollView>
-          </DraxProvider>
         </View>
         <View className="w-full shrink-0">
           {(content === "NVELOPES" || content === "BILLS") && (

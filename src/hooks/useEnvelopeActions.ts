@@ -104,7 +104,7 @@ export function useEnvelopeActions() {
     }
   }
 
-  async function addCashToEnvelope(envelope: Nvelope, amountToAdd: number, note?: string): Promise<boolean> {
+  async function addCashToEnvelope(envelope: Nvelope, amountToAdd: number): Promise<boolean> {
     const n = envelopes.find((e) => e.id === envelope.id);
     if (!n || amountToAdd <= 0 || !user || !activeBudgetId) return false;
     setLoadingText("Filling Nvelope...");
@@ -116,7 +116,6 @@ export function useEnvelopeActions() {
           id: createTransactionId(user),
           type: "FILL",
           description: `Added $${amountToAdd} to ${n.name}`,
-          ...(note?.trim() ? { note: note.trim() } : {}),
           nvelopeOrPaymentId: n.id,
           amount: amountToAdd,
           createdAt: firestore.Timestamp.now(),
