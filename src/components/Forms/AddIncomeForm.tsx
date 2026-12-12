@@ -58,21 +58,6 @@ export default function AddIncomeForm({
       >
         <View className="w-full max-w-md gap-4">
           <SuggestionChips
-            suggestions={getNoteSuggestions(transactions, { types: ["CASH"], unlinkedOnly: true }).map((n) => ({
-              label: n,
-              value: n,
-            }))}
-            onSelect={setCashName}
-          />
-          <Input
-            id="newCashName"
-            surface="light"
-            label=""
-            value={cashName}
-            onChange={(e) => setCashName(e)}
-            placeholder="Income source (optional)"
-          />
-          <SuggestionChips
             suggestions={getAmountSuggestions(transactions, {
               types: ["CASH"],
               unlinkedOnly: true,
@@ -90,6 +75,21 @@ export default function AddIncomeForm({
             placeholder="Amount to add"
             value={cashAmount}
             onChange={setCashAmount}
+          />
+          <SuggestionChips
+            suggestions={getNoteSuggestions(transactions, { types: ["CASH"], unlinkedOnly: true }).map((n) => ({
+              label: n,
+              value: n,
+            }))}
+            onSelect={setCashName}
+          />
+          <Input
+            id="newCashName"
+            surface="light"
+            label=""
+            value={cashName}
+            onChange={(e) => setCashName(e)}
+            placeholder="Income source (optional)"
           />
         </View>
         {cashAmount > 0 && <Btn text={`Add $${cashAmount.toFixed(2)}`} onPress={handleSave} color="gold" />}

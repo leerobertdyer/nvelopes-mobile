@@ -58,21 +58,6 @@ export default function SpendCashForm({
       >
         <View className="w-full max-w-md gap-4">
           <SuggestionChips
-            suggestions={getNoteSuggestions(transactions, { types: ["SPEND", "CASH"], unlinkedOnly: true }).map((n) => ({
-              label: n,
-              value: n,
-            }))}
-            onSelect={setCashName}
-          />
-          <Input
-            id="newCashName"
-            surface="light"
-            label=""
-            value={cashName}
-            onChange={(e) => setCashName(e)}
-            placeholder="Reason (optional)"
-          />
-          <SuggestionChips
             suggestions={getAmountSuggestions(transactions, { types: ["SPEND", "CASH"], unlinkedOnly: true }).map((a) => ({
               label: `$${a.toFixed(2)}`,
               value: String(a),
@@ -87,6 +72,21 @@ export default function SpendCashForm({
             value={cashAmount}
             onChange={setCashAmount}
           />
+            <SuggestionChips
+              suggestions={getNoteSuggestions(transactions, { types: ["SPEND", "CASH"], unlinkedOnly: true }).map((n) => ({
+                label: n,
+                value: n,
+              }))}
+              onSelect={setCashName}
+            />
+            <Input
+              id="newCashName"
+              surface="light"
+              label=""
+              value={cashName}
+              onChange={(e) => setCashName(e)}
+              placeholder="Reason (optional)"
+            />
         </View>
         {cashAmount > 0 && <Btn text={`Spend $${cashAmount.toFixed(2)}`} onPress={handleSave} color="gold" />}
         <Spacer h={2} />
