@@ -68,11 +68,14 @@ function buildWizardSteps(
 ): WizardStep[] {
   if (!paymentToEdit) {
     if (!selectedCategory) return ["type"];
-    if (!schedule) return ["type", "schedule"];
+    if (selectedCategory !== "DEBT" && !schedule) return ["type", "schedule"];
   }
 
   const steps: WizardStep[] = [];
-  if (!paymentToEdit) steps.push("type", "schedule");
+  if (!paymentToEdit) {
+    steps.push("type");
+    if (selectedCategory !== "DEBT") steps.push("schedule");
+  }
   steps.push("name", "amount", "dueDate");
   if (selectedCategory === "DEBT") {
     steps.push("total", "originalTotal", "interestRate");
@@ -153,9 +156,7 @@ export default function PaymentForm({
   const [selectedCategory, setSelectedCategory] = useState<PaymentCategory | null>(
     paymentToEdit ? getPaymentCategoryFromPayment(paymentToEdit) : null,
   );
-  const [schedule, setSchedule] = useState<ScheduleOption | null>(
-    paymentToEdit ? getScheduleFromPayment(paymentToEdit) : null,
-  );
+  const [schedule, setSchedule] = useState<ScheduleOption | null>(paymentToEdit ? getScheduleFromPayment(paymentToEdit) : null);
   /** Once the user manually edits "Original total owed", stop auto-mirroring it from "Total owed". */
   const [originalTotalTouched, setOriginalTotalTouched] = useState(paymentToEdit?.originalTotal != null);
 
@@ -177,7 +178,7 @@ export default function PaymentForm({
 
   function handleSelectCategory(category: PaymentCategory) {
     setSelectedCategory(category);
-    setSchedule(null);
+    setSchedule(category === "DEBT" ? "RECURRING" : null);
     setSplitBillAcrossPayPeriods(false);
     setOriginalTotalTouched(false);
 
@@ -201,7 +202,7 @@ export default function PaymentForm({
       });
     }
     setReturnToReview(false);
-    setCurrentStep("schedule");
+    setCurrentStep(category === "DEBT" ? "name" : "schedule");
   }
 
   function handleSelectSchedule(next: ScheduleOption) {
@@ -549,8 +550,8 @@ export default function PaymentForm({
               placeholder="Original balance when this debt started"
             />
             <MyText className="text-xs text-my-black-dark/70 text-center">
-              Used to celebrate paying this off (e.g. &quot;Paid off $14,000 in debt!&quot;). Marking payments never changes
-              this - edit it here only to correct it.
+              Used to celebrate paying this off (e.g. &quot;Paid off $14,000 in debt!&quot;). Marking payments never changes this
+              - edit it here only to correct it.
             </MyText>
           </View>
         )}
@@ -587,31 +588,34 @@ export default function PaymentForm({
           <View className="w-full max-w-md gap-3 items-center">
             <MyText className="text-my-black-dark">How often is this payment due?</MyText>
             <View className="w-full rounded-md border-2 border-my-black-dark bg-white overflow-hidden">
-            <Picker
-              selectedValue={newPayment.interval || ""}
-              onValueChange={(e) => handleSetNewInterval(e.toUpperCase() as Interval)}
-              style={{
-                width: "100%",
-                backgroundColor: "#ffffff",
-              }}
-            >
-              <Picker.Item value="" enabled={false} label="-- Select frequency --" />
-              <Picker.Item value={MONTHLY} label="Monthly" />
-              <Picker.Item value={WEEKLY} label="Weekly" />
-              <Picker.Item value={BIWEEKLY} label="Bi-Weekly" />
-              <Picker.Item value={YEARLY} label="Yearly" />
-            </Picker>
+              <Picker
+                selectedValue={newPayment.interval || ""}
+                onValueChange={(e) => handleSetNewInterval(e.toUpperCase() as Interval)}
+                style={{
+                  width: "100%",
+                  backgroundColor: "#ffffff",
+                }}
+              >
+                <Picker.Item value="" enabled={false} label="-- Select frequency --" />
+                <Picker.Item value={MONTHLY} label="Monthly" />
+                <Picker.Item value={WEEKLY} label="Weekly" />
+                <Picker.Item value={BIWEEKLY} label="Bi-Weekly" />
+                <Picker.Item value={YEARLY} label="Yearly" />
+              </Picker>
             </View>
           </View>
         )}
 
         {currentStep === "review" && (
           <View className="w-full max-w-md gap-4">
+            <MyText className="text-center w-full">Press any of the following to edit:</MyText>
             <View className="rounded-md border-2 border-my-black-dark overflow-hidden bg-white px-4">
               {!paymentToEdit && (
                 <>
                   <ReviewRow label="Type" value={getPaymentCategoryLabel()} onPress={() => jumpToStep("type")} />
-                  <ReviewRow label="Schedule" value={getScheduleLabel()} onPress={() => jumpToStep("schedule")} />
+                  {selectedCategory !== "DEBT" && (
+                    <ReviewRow label="Schedule" value={getScheduleLabel()} onPress={() => jumpToStep("schedule")} />
+                  )}
                 </>
               )}
               <ReviewRow label="Name" value={newPayment.name || "—"} onPress={() => jumpToStep("name")} />
@@ -670,9 +674,7 @@ export default function PaymentForm({
         {currentStep !== "type" && currentStep !== "schedule" && currentStep !== "review" && (
           <View className="w-full max-w-md items-center gap-3 mt-8">
             <Btn color="gold" text="Next" w="w-full" onPress={goNext} disabled={!canProceed(currentStep)} />
-            {currentStep === "interestRate" && (
-              <Btn color="green" text="Skip interest rate" w="w-full" onPress={goNext} />
-            )}
+            {currentStep === "interestRate" && <Btn color="green" text="Skip interest rate" w="w-full" onPress={goNext} />}
             <Btn color="red" text="Back" w="w-full" onPress={goBack} />
           </View>
         )}

@@ -58,9 +58,9 @@ export default function Nvelopes({ isAdding, onCloseAdd }: { isAdding: boolean; 
   const hiddenOrVaultedTotal = roundDollars(hiddenOrVaultedEnvelopes.reduce((acc, n) => n.total - n.spent + acc, 0));
 
   return (
-    <View className="w-full flex-1 mb-4">
-      <View className="w-full shrink-0 mb-2">
-        <View className="w-full bg-my-black-light px-4 py-2.5 flex-row items-center justify-around">
+    <View className="w-full flex-1 mb-4 ">
+      <View className="w-full">
+        <View className="w-full bg-my-black-light px-4 py-2.5 flex-row items-center justify-between">
           <MyText numberOfLines={1} className="text-my-white-light text-sm font-semibold">
             {activeBudgetName}
           </MyText>
