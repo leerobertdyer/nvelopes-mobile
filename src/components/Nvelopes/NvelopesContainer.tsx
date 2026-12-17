@@ -98,7 +98,7 @@ export default function Nvelopes({ isAdding, onCloseAdd }: { isAdding: boolean; 
       </View>
 
       <EnvelopeStack
-        title="Vaulted"
+        title="Emergency Funds"
         envelopes={vaultedEnvelopes}
         total={vaultedTotal}
         expanded={showVaulted}
