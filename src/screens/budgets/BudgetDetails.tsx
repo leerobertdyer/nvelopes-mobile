@@ -1,5 +1,5 @@
 import { Modal, Pressable, View } from "react-native";
-import { BackupData, BudgetMeta } from "../../types";
+import { BackupData } from "../../types";
 import { MyText } from "../../components/MyText";
 import { useAuth } from "../../context/AuthContext/useAuth";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
@@ -24,6 +24,7 @@ import UndoRestoreLastBackup from "./UndoRestoreLastBackupModal";
 import LeaveBudgetModal from "./LeaveBudgetModal";
 import { format } from "date-fns";
 import BudgetSettingsFields from "../../components/Forms/BudgetSettingsFields";
+import MemberToRemove from "./MemberToRemove";
 
 interface IBudgetDetails {
   setShowDeleteBudgetConfirm: (b: boolean) => void;

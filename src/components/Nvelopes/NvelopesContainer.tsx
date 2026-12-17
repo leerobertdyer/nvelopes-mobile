@@ -31,8 +31,7 @@ export default function Nvelopes({ isAdding, onCloseAdd }: { isAdding: boolean; 
   const { envelopes, setEnvelopes } = useDatabase();
   const { activeBudgetId, budgets } = useBudget();
   const activeBudgetName = budgets.find((b) => b.id === activeBudgetId)?.name ?? "Budget";
-  const { loadingText, saveNewEnvelope, resetAllEnvelopeAmounts, takeAllUnspentFromEnvelopes } =
-    useEnvelopeActions();
+  const { loadingText, saveNewEnvelope, resetAllEnvelopeAmounts, takeAllUnspentFromEnvelopes } = useEnvelopeActions();
 
   const [selectedEnvelopeId, setSelectedEnvelopeId] = useState<string | null>(null);
   const [showHiddenSection, setShowHiddenSection] = useState(false);
@@ -65,7 +64,7 @@ export default function Nvelopes({ isAdding, onCloseAdd }: { isAdding: boolean; 
           <MyText numberOfLines={1} className="text-my-white-light text-sm font-semibold">
             {activeBudgetName}
           </MyText>
-          <View className="flex-row items-center gap-2 shrink-0">
+          <View className="flex-row items-center gap-2 ">
             <MyText className="text-my-white-light/70 text-xs uppercase">Nvelopes Total</MyText>
             <MyText className="text-lg font-bold text-my-green-light">${nvelopesTotal.toFixed(2)}</MyText>
           </View>
@@ -88,7 +87,10 @@ export default function Nvelopes({ isAdding, onCloseAdd }: { isAdding: boolean; 
       </View>
 
       {hiddenOrVaultedEnvelopes.length > 0 && (
-        <View className="w-full shrink-0 rounded-md border-2 border-my-black-dark overflow-hidden bg-white mx-4 mb-2" style={{ width: "92%", alignSelf: "center" }}>
+        <View
+          className="w-full shrink-0 rounded-md border-2 border-my-black-dark overflow-hidden bg-white mx-4 mb-2"
+          style={{ width: "92%", alignSelf: "center" }}
+        >
           <Pressable
             onPress={() => setShowHiddenSection((prev) => !prev)}
             className="bg-my-black-light px-3 py-2.5 flex-row items-center justify-between"
@@ -125,9 +127,7 @@ export default function Nvelopes({ isAdding, onCloseAdd }: { isAdding: boolean; 
                     )}
                   </View>
                 </View>
-                <MyText className="text-sm font-bold text-my-green-dark">
-                  ${roundDollars(e.total - e.spent).toFixed(2)}
-                </MyText>
+                <MyText className="text-sm font-bold text-my-green-dark">${roundDollars(e.total - e.spent).toFixed(2)}</MyText>
               </Pressable>
             ))}
         </View>
