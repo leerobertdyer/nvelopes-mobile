@@ -10,6 +10,7 @@ import { useAuth } from "../../context/AuthContext/useAuth";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import LoginOptions from "../../components/Auth/LoginOptions";
 import Loading from "../../components/Loading";
+import { reportError } from "../../util/errorLogger";
 
 type AcceptInviteRouteProp = RouteProp<RootStackParamList, "AcceptInvite">;
 
@@ -46,7 +47,7 @@ export default function AcceptInvite() {
           setTokenMeta(meta);
         }
       } catch (e) {
-        console.error(e);
+        reportError(e, { area: "invites", action: "getInviteToken" });
         if (!cancelled) {
           setTokenMeta(null);
           setTokenError("Could not load this invite. Please try again later.");

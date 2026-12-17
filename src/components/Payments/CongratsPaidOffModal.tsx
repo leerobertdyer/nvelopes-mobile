@@ -8,6 +8,8 @@ import type { SurplusDisposition } from "../../util/util";
 
 interface IProps {
   debtName: string;
+  /** Original amount owed when this debt started, for the "paid off $X in debt!" headline. */
+  originalTotal?: number | null;
   /** The minimum payment freed up by paying off this debt. */
   freedUpAmount: number;
   /** Amount the payment exceeded the debt's remaining balance by, if any. */
@@ -63,6 +65,7 @@ function CheckRow({
 
 export default function CongratsPaidOffModal({
   debtName,
+  originalTotal,
   freedUpAmount,
   remainder,
   candidates,
@@ -72,6 +75,8 @@ export default function CongratsPaidOffModal({
 }: IProps) {
   const hasCandidates = candidates.length > 0;
   const hasRemainder = remainder > 0;
+  const payoffHeadline =
+    originalTotal != null && originalTotal > 0 ? `You paid off $${originalTotal.toFixed(2)} in debt!` : "You paid off";
   const [roll, setRoll] = useState(hasCandidates);
   const [targetId, setTargetId] = useState<string | null>(
     defaultTargetId ?? candidates[0]?.id ?? null,
@@ -87,8 +92,8 @@ export default function CongratsPaidOffModal({
           <MyText className="text-2xl text-my-green-light">
             🎉 Congrats! 🎉
           </MyText>
-          <MyText className="text-lg text-my-white-light">
-            You paid off
+          <MyText className="text-lg text-my-white-light text-center w-[90%]">
+            {payoffHeadline}
           </MyText>
           <MyText className="text-my-white-dark mb-4">"{debtName}"</MyText>
           <MyText className="text-center text-my-green-base w-[85%]">
@@ -109,7 +114,7 @@ export default function CongratsPaidOffModal({
         <MyText className="text-2xl text-my-green-light">
           🎉 Congrats! 🎉
         </MyText>
-        <MyText className="text-lg text-my-white-light">You paid off</MyText>
+        <MyText className="text-lg text-my-white-light text-center w-[90%]">{payoffHeadline}</MyText>
         <MyText className="text-my-white-dark mb-2">"{debtName}"</MyText>
 
         {hasCandidates && (
@@ -135,7 +140,7 @@ export default function CongratsPaidOffModal({
                 <Picker.Item
                   key={d.id}
                   value={d.id}
-                  label={d.name + " - $" + `${d.total?.toFixed(0) ?? "0"}`}
+                  label={d.name + " - $" + `${d.total?.toFixed(2) ?? "0.00"}`}
                 />
               ))}
             </Picker>

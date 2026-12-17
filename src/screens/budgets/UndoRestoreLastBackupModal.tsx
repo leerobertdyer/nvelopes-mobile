@@ -46,7 +46,7 @@ export default function UndoRestoreLastBackup({
       </MyText>
       <View className="w-full gap-1">
         <MyText className="text-my-black-light text-sm text-center">
-          Budget: ${asyncStorageBackup.data.totalSpendingBudget}
+          Budget: ${Number(asyncStorageBackup.data.totalSpendingBudget).toFixed(2)}
         </MyText>
         <MyText className="text-my-black-light text-sm text-center">
           {asyncStorageBackup.data.payments?.length ?? 0} payments · {asyncStorageBackup.data.envelopes?.length ?? 0}{" "}

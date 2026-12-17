@@ -51,6 +51,8 @@ export default function MainEnvelope({
   const [newEnvelopeSpent, setNewEnvelopeSpent] = useState<number>(
     envelope.spent ?? 0,
   );
+  const [hidden, setHidden] = useState<boolean>(envelope.hidden ?? false);
+  const [vaulted, setVaulted] = useState<boolean>(envelope.vaulted ?? false);
   const [spendingDescription, setSpendingDescription] = useState<string | null>(
     null,
   );
@@ -59,6 +61,8 @@ export default function MainEnvelope({
     setNewEnvelopeName(envelope.name || "");
     setNewEnvelopeTotal(envelope.total ?? 0);
     setNewEnvelopeSpent(envelope.spent ?? 0);
+    setHidden(envelope.hidden ?? false);
+    setVaulted(envelope.vaulted ?? false);
   }, [envelope]);
 
   const dottedWidth = 150;
@@ -109,6 +113,10 @@ export default function MainEnvelope({
           newEnvelopeTotal={newEnvelopeTotal}
           setNewEnvelopeName={setNewEnvelopeName}
           setNewEnvelopeTotal={setNewEnvelopeTotal}
+          hidden={hidden}
+          setHidden={setHidden}
+          vaulted={vaulted}
+          setVaulted={setVaulted}
         />
       );
     case "addEnvelope":
@@ -121,6 +129,10 @@ export default function MainEnvelope({
           newEnvelopeTotal={newEnvelopeTotal}
           setNewEnvelopeName={setNewEnvelopeName}
           setNewEnvelopeTotal={setNewEnvelopeTotal}
+          hidden={hidden}
+          setHidden={setHidden}
+          vaulted={vaulted}
+          setVaulted={setVaulted}
         />
       );
     case "dash":
@@ -203,11 +215,11 @@ export default function MainEnvelope({
             {envelope.name}
           </MyText>
           <MyText className="absolute w-[60%] left-1/2 -translate-x-1/2 text-center top-10 text-[.65rem]">
-            ${envelope.spent}
+            ${envelope.spent.toFixed(2)}
           </MyText>
           <Hr />
           <MyText className="absolute w-[60%] left-1/2 -translate-x-1/2 text-center top-14 text-[.65rem]">
-            ${envelope.total}
+            ${envelope.total.toFixed(2)}
           </MyText>
           <FontAwesome
             name="envelope-o"

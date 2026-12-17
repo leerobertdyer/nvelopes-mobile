@@ -20,6 +20,7 @@ import MainEnvelope from "./MainNvelope";
 import NvelopeHeader from "./NvelopeHeader";
 import { useEnvelopeActions } from "../../hooks/useEnvelopeActions";
 import ConfirmOverlay from "../ConfirmOverlay";
+import { roundDollars } from "../../util/bankStyleMoney";
 
 type BigEnvelopeView = "main" | "spend" | "add" | "take" | "edit" | "delete" | "clear" | "transactions";
 
@@ -46,6 +47,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   const [allTransactions, setAllTransactions] = useState<NvelopesTransaction[]>([]);
   const [amount, setAmount] = useState(0);
   const [spendNote, setSpendNote] = useState("");
+  const [pendingVaultSpend, setPendingVaultSpend] = useState<{ amount: number; spendAll: boolean } | null>(null);
 
   useEffect(() => {
     if (!activeBudgetId) return;
@@ -65,7 +67,7 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
     };
   }, [activeBudgetId, envelope.id, envelope.total, envelope.spent]);
 
-  const envelopeRemainder = envelope.total - envelope.spent;
+  const envelopeRemainder = roundDollars(envelope.total - envelope.spent);
   const spendAmountSuggestions = getAmountSuggestions(allTransactions, { envelopeId: envelope.id }).filter(
     (a) => envelopeRemainder <= 0 || a <= envelopeRemainder,
   );
@@ -81,6 +83,15 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
     const amountToSpend = spendAll ? envelopeRemainder : amount;
     const ok = await spendFromEnvelope(envelope, amountToSpend, spendNote);
     if (ok) handleBack();
+  }
+
+  function requestSpend(spendAll?: boolean) {
+    const amountToSpend = spendAll ? envelopeRemainder : amount;
+    if (envelope.vaulted) {
+      setPendingVaultSpend({ amount: amountToSpend, spendAll: !!spendAll });
+    } else {
+      handleSpend(spendAll);
+    }
   }
 
   async function handleAddCash(amountToAdd: number) {
@@ -162,13 +173,13 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
                 color="green"
                 disabled={amount <= 0 || amount > envelopeRemainder}
                 text={amount > 0 ? `Spend $${amount.toFixed(2)}` : "Spend"}
-                onPress={() => handleSpend(false)}
+                onPress={() => requestSpend(false)}
               />
               <Btn
                 color="gold"
                 disabled={envelopeRemainder <= 0}
                 text={`Spend all $${envelopeRemainder.toFixed(2)}`}
-                onPress={() => handleSpend(true)}
+                onPress={() => requestSpend(true)}
               />
             </View>
 
@@ -209,6 +220,11 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
         <View className="flex-1 w-full bg-my-white-light items-center justify-center p-4">
           <ConfirmOverlay variant="screen" borderClassName="border-my-black-dark">
             <MyText className="text-my-black-dark text-center text-lg font-bold">Clear &quot;{envelope.name}&quot;?</MyText>
+            {envelope.vaulted && (
+              <MyText className="text-my-blue-dark text-center text-sm font-bold">
+                This is a protected vault envelope.
+              </MyText>
+            )}
             <MyText className="text-my-black-dark text-center text-sm">
               Set total and spent to <MyText className="font-bold">$0.00</MyText>. Available budget stays the same.
             </MyText>
@@ -259,6 +275,30 @@ export default function BigEnvelope({ handleBack, envelope }: IBigEnvelope) {
   return (
     <Modal onRequestClose={activeView === "main" ? handleBack : returnToEnvelope}>
       {renderContent()}
+
+      {pendingVaultSpend && (
+        <Modal transparent animationType="fade" onRequestClose={() => setPendingVaultSpend(null)}>
+          <ConfirmOverlay borderClassName="border-my-blue-dark">
+            <MyText className="text-my-black-dark text-center text-lg font-bold">Withdraw from protected vault?</MyText>
+            <MyText className="text-my-black-dark text-center text-sm">
+              &quot;{envelope.name}&quot; is a protected vault envelope. Withdraw ${pendingVaultSpend.amount.toFixed(2)}?
+            </MyText>
+            <View className="gap-2 items-center justify-center w-full mt-1">
+              <Btn
+                color="gold"
+                w="w-full"
+                h="h-[3.25rem]"
+                text="Withdraw"
+                onPress={() => {
+                  handleSpend(pendingVaultSpend.spendAll);
+                  setPendingVaultSpend(null);
+                }}
+              />
+              <Btn color="red" w="w-full" h="h-[3.25rem]" text="Cancel" onPress={() => setPendingVaultSpend(null)} />
+            </View>
+          </ConfirmOverlay>
+        </Modal>
+      )}
     </Modal>
   );
 }

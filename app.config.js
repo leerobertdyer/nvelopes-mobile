@@ -61,6 +61,7 @@ export default {
       "./plugins/RNFBfix.js",
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
+      "@react-native-firebase/crashlytics",
       "expo-font",
       "expo-apple-authentication",
       ["expo-build-properties", { ios: { useFrameworks: "static" } }],

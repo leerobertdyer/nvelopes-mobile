@@ -1,6 +1,7 @@
 import firestore from "@react-native-firebase/firestore";
 import { Invite } from "../types";
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
+import { reportError } from "../util/errorLogger";
 type User = FirebaseAuthTypes.User;
 
 const SERVER_URL =
@@ -42,14 +43,18 @@ export async function acceptToken(
     });
     if (!resp.ok) {
       const text = await resp.text();
-      console.log("REQUEST FAILED:", resp.status, text);
+      reportError(new Error(`acceptToken failed with status ${resp.status}`), {
+        area: "invites",
+        action: "acceptToken",
+        code: String(resp.status),
+      });
       return { success: false, error: text };
     }
     const { budgetId } = await resp.json();
 
     return { success: resp.status === 200, budgetId };
   } catch (error) {
-    console.error("Error reaching api.leedyer.com: ", error);
+    reportError(error, { area: "invites", action: "acceptToken" });
     return { success: false, error: error as string };
   }
 }
@@ -83,8 +88,11 @@ export async function inviteUserToBudget({
     }),
   });
   if (!response.ok) {
-    const text = await response.text();
-    console.log("REQUEST FAILED:", response.status, text);
+    reportError(new Error(`inviteUserToBudget failed with status ${response.status}`), {
+      area: "invites",
+      action: "inviteUserToBudget",
+      code: String(response.status),
+    });
     return;
   }
 

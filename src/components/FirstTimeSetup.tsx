@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFirstBudget, completeDemoWithDefaults } from "../firebase/budgets";
-import { createUserProfile, editPayDate, editPayPeriodInterval, updateUserDisplayName } from "../firebase/editData";
+import { createUserProfile, editPayDate, editPayPeriodInterval, updateUsername } from "../firebase/editData";
 import Input from "./Input";
 import PayPeriodSetupSection from "./Forms/PayPeriodSetupSection";
 import { useAuth } from "../context/AuthContext/useAuth";
@@ -14,21 +14,23 @@ import type { PayPeriodInterval } from "../constants";
 import { MONTHLY } from "../constants";
 import Toast from "react-native-toast-message";
 import { monthlyAnchorFromDayOfMonth } from "../util/payDateAnchor";
+import { reportError } from "../util/errorLogger";
 const { Timestamp } = firebase;
 
 export default function FirstTimeSetup() {
-  const { user } = useAuth();
+  const { user, username, setUsername } = useAuth();
   const { noteBudgetCreated, refetchBudgets } = useBudget();
   const { setPayDate, setPayPeriodInterval, setDocumentExists, setIsNewUser } = useDatabase();
 
   const [interval, setInterval] = useState<PayPeriodInterval>(MONTHLY);
   const [payAnchor, setPayAnchor] = useState<Date>(() => monthlyAnchorFromDayOfMonth(1));
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [displayName, setDisplayName] = useState(() => user?.displayName ?? "");
+  const [displayName, setDisplayName] = useState(() => username ?? user?.displayName ?? "");
 
   async function saveDisplayNameIfProvided() {
-    if (!user || !displayName.trim() || displayName.trim() === (user.displayName ?? "")) return;
-    await updateUserDisplayName(user, displayName);
+    if (!user || !displayName.trim() || displayName.trim() === (username ?? "")) return;
+    const ok = await updateUsername(user, displayName);
+    if (ok) setUsername(displayName.trim());
   }
 
   async function handleSkip() {
@@ -75,7 +77,7 @@ export default function FirstTimeSetup() {
       await editPayDate(payAnchor, budgetId);
       await editPayPeriodInterval(interval, budgetId);
     } catch (e) {
-      console.error("FirstTimeSetup save failed:", e);
+      reportError(e, { area: "onboarding", action: "firstTimeSetup" });
       Toast.show({ type: "error", text1: "Something went wrong. Please try again." });
       setIsSubmitting(false);
       return;

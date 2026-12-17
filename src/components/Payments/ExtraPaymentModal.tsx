@@ -7,6 +7,7 @@ import { useBudget } from "../../context/BudgetContext/useBudget";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { createTransactionId, removeVirtualIdPortion } from "../../util/util";
 import { editDatabaseWithTransaction, editPayments } from "../../firebase/editData";
+import { roundDollars } from "../../util/bankStyleMoney";
 import MoneyInput from "./MoneyInput";
 import Btn from "../Buttons/Btn";
 import { MyText } from "../MyText";
@@ -30,8 +31,8 @@ export default function ExtraPaymentModal({ payment, onClose, onPaymentUpdated }
     if (!user || !payment || payment.type !== "DEBT" || !activeBudgetId) return;
     const currentTotal = payment.total ?? 0;
     if (currentTotal <= 0) return;
-    const amount = Math.min(extra, currentTotal);
-    const newTotal = Math.max(0, currentTotal - amount);
+    const amount = roundDollars(Math.min(extra, currentTotal));
+    const newTotal = roundDollars(Math.max(0, currentTotal - amount));
     const originalId = removeVirtualIdPortion(payment);
     const updatedPayment: Payment = { ...payment, id: originalId, total: newTotal };
     const updatedPayments = payments.map((pay) => (removeVirtualIdPortion(pay) === originalId ? updatedPayment : pay));
@@ -40,7 +41,7 @@ export default function ExtraPaymentModal({ payment, onClose, onPaymentUpdated }
       t: {
         id: createTransactionId(user),
         type: "EXTRA",
-        description: `Paid $${amount} extra towards debt for ${payment.name}`,
+        description: `Paid $${amount.toFixed(2)} extra towards debt for ${payment.name}`,
         nvelopeOrPaymentId: payment.id,
         createdAt: firestore.Timestamp.now(),
         createdBy: user.email ?? user.uid,

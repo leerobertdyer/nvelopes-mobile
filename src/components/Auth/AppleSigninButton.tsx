@@ -2,6 +2,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import { Platform, View } from "react-native";
 import auth from "@react-native-firebase/auth";
 import Toast from "react-native-toast-message";
+import { reportError } from "../../util/errorLogger";
 
 export function AppleSignInButton() {
   if (Platform.OS !== "ios") return null;
@@ -21,7 +22,7 @@ export function AppleSignInButton() {
       await auth().signInWithCredential(appleCredential);
     } catch (e: any) {
       if (e.code === "ERR_REQUEST_CANCELED") return;
-      console.error(e);
+      reportError(e, { area: "auth", action: "signInWithApple" });
       const message =
         e instanceof Error
           ? e.message

@@ -5,6 +5,7 @@ import { TransactionContext } from "./TransactionContext";
 import firestore from "@react-native-firebase/firestore";
 import { NvelopesTransaction } from "../../types";
 import { isFirestorePermissionDenied } from "../../firebase/firestoreErrors";
+import { reportError } from "../../util/errorLogger";
 
 export default function TransactionProvider({
   children,
@@ -40,7 +41,7 @@ export default function TransactionProvider({
         if (isFirestorePermissionDenied(error)) {
           setTransactions([]);
         } else {
-          console.error("❌ Transactions listener error:", error);
+          reportError(error, { area: "transactions", action: "transactionsListener" });
         }
         setIsLoadingTransactions(false);
       },

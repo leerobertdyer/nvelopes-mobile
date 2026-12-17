@@ -38,7 +38,7 @@ import Btn from "./Buttons/Btn";
 import Header from "./Nav/Header";
 import Toast from "react-native-toast-message";
 import { applyAmountToTotal, computeUpdatedPayment, togglePaidDates } from "../util/paymentUtils";
-import { SNOWBALL_PAYMENT_ID } from "../constants";
+import { ONE_TIME, SNOWBALL_PAYMENT_ID } from "../constants";
 import NvelopesContainer from "./Nvelopes/NvelopesContainer";
 import { DraxProvider } from "react-native-drax";
 import ContentSelector from "./ContentSelector";
@@ -52,6 +52,7 @@ import { useTransactions } from "../context/TransactionContext/useTransactions";
 import OnboardingModal from "./Onboarding/OnboardingModal";
 import { editIsNewUser } from "../firebase/editData";
 import { markOnboardingSeen } from "../util/onboardingStorage";
+import { maybeRequestReviewForMilestone } from "../util/reviewPrompt";
 
 export default function MainView() {
   const { user } = useAuth();
@@ -220,7 +221,7 @@ export default function MainView() {
     });
 
     if (updatedTarget.total! <= 0) {
-      const remainder = virtualPayment.amount - (targetDebt.total ?? 0);
+      const remainder = roundDollars(virtualPayment.amount - (targetDebt.total ?? 0));
       updatedPayments = await handleDebtPayoff(targetDebt, updatedPayments, remainder);
     }
     setPayments(updatedPayments);
@@ -385,7 +386,17 @@ export default function MainView() {
     const occurrenceDate = virtualPayment.dueDate.toDate();
     const nowPaid = !deriveIsPaid(originalPayment, occurrenceDate);
     const updatedPayment = computeUpdatedPayment(originalPayment, virtualPayment);
-    let updatedPayments: Payment[] = payments.map((p) => (p.id === originalId ? updatedPayment : p));
+    const isOneTimeBill =
+      originalPayment.type !== "DEBT" &&
+      (originalPayment.type === "ONE_TIME" || originalPayment.interval === ONE_TIME);
+
+    // Marking a one-time bill paid removes it entirely (confirmed via modal upstream) - the
+    // Transactions log below is its only remaining record. One-time debts stay and flow through
+    // the normal debt payoff/congrats path instead.
+    let updatedPayments: Payment[] =
+      isOneTimeBill && nowPaid
+        ? payments.filter((p) => p.id !== originalId)
+        : payments.map((p) => (p.id === originalId ? updatedPayment : p));
 
     // Is Debt Paid Off?
     const paidOffPayment = updatedPayments.find(
@@ -414,6 +425,8 @@ export default function MainView() {
       });
     }
 
+    if (nowPaid) void maybeRequestReviewForMilestone();
+
     return updatedPayment;
   }
 
@@ -435,7 +448,7 @@ export default function MainView() {
       t: {
         id: createTransactionId(user),
         type: spending ? "SPEND" : "CASH",
-        amount: cashAmount,
+        amount: roundDollars(cashAmount),
         ...(cashName.trim() ? { note: cashName.trim() } : {}),
         description: spending ? "Spent cash" : "Added cash",
         createdAt: firestore.Timestamp.now(),
@@ -649,6 +662,7 @@ export default function MainView() {
           // choices don't carry stale state from the previous debt.
           key={pendingPayoff.paidOffPayment.id}
           debtName={pendingPayoff.paidOffPayment.name}
+          originalTotal={pendingPayoff.paidOffPayment.originalTotal}
           freedUpAmount={pendingPayoff.paidOffPayment.amount ?? 0}
           remainder={pendingPayoff.remainder}
           candidates={payoffCandidates}

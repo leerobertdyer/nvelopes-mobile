@@ -17,6 +17,7 @@ import {
 import Loading from "../../components/Loading";
 import { auth } from "../../firebase/firebase";
 import { inviteUserToBudget } from "../../firebase/invites";
+import { reportError } from "../../util/errorLogger";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { Picker } from "@react-native-picker/picker";
 import UndoRestoreLastBackup from "./UndoRestoreLastBackupModal";
@@ -97,7 +98,6 @@ export default function BudgetDetails({
     const result = await restoreFromSafeBackup(selectedSafeBackup.id, user, activeBudgetId);
 
     if (result) {
-      console.log("[BEFORE setPayments]", typeof result.payments?.[0]?.dueDate?.toDate);
       setPayments(result.payments ?? []);
       setEnvelopes(result.nvelopes ?? []);
       setTotalSpendingBudget(Number(result.totalSpendingBudget));
@@ -153,7 +153,7 @@ export default function BudgetDetails({
         });
       }
     } catch (e) {
-      console.error("Error sending invite: ", e);
+      reportError(e, { area: "budgets", action: "inviteUserToBudget" });
     } finally {
       setShowShareBudgetModal(false);
       setSharing(false);
@@ -256,7 +256,9 @@ export default function BudgetDetails({
         <View className="w-full h-fit text-center justify-center items-center p-4 bg-my-black-dark">
           <MyText className="text-xl text-my-red-light">Are you sure??</MyText>
           <MyText className="text-my-white-light">You can undo this restore if needed.</MyText>
-          <MyText className="text-my-white-light">Your budget will reset to {selectedSafeBackup?.totalSpendingBudget}</MyText>
+          <MyText className="text-my-white-light">
+            Your budget will reset to ${Number(selectedSafeBackup?.totalSpendingBudget ?? 0).toFixed(2)}
+          </MyText>
           <MyText className="text-my-white-light">
             You will have {selectedSafeBackup?.payments?.length ?? 0} payments totaling $
             {(selectedSafeBackup?.payments ?? []).reduce((acc, p) => p.amount + acc, 0).toFixed(2)}

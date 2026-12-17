@@ -1,6 +1,6 @@
 import type { Nvelope } from "../../types";
 import { randomUUID } from "../../util/util";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import Input from "../Input";
 import MoneyInput from "../Payments/MoneyInput";
 import { MyText } from "../MyText";
@@ -20,6 +20,36 @@ interface IProps {
   envelope?: Nvelope;
   newEnvelopeSpent?: number;
   setNewEnvelopeSpent?: (n: number) => void;
+  /** Tucked out of the main grid/totals/pickers. */
+  hidden?: boolean;
+  setHidden?: (b: boolean) => void;
+  /** Protected envelope (e.g. Emergency Fund) - outbound actions get an extra confirmation. */
+  vaulted?: boolean;
+  setVaulted?: (b: boolean) => void;
+}
+
+function ToggleRow({
+  label,
+  helpText,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  helpText: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <Pressable onPress={onToggle} className="w-full flex-row items-center gap-3 py-1">
+      <View
+        className={`w-5 h-5 rounded-sm border-2 border-my-white-light items-center justify-center ${checked ? "bg-my-green-light" : "bg-transparent"}`}
+      />
+      <View className="flex-1">
+        <MyText className="text-my-white-light text-sm font-semibold">{label}</MyText>
+        <MyText className="text-my-white-light/70 text-xs">{helpText}</MyText>
+      </View>
+    </Pressable>
+  );
 }
 
 export default function EnvelopeForm(props: IProps) {
@@ -35,6 +65,10 @@ export default function EnvelopeForm(props: IProps) {
     envelope,
     newEnvelopeSpent,
     setNewEnvelopeSpent,
+    hidden = false,
+    setHidden,
+    vaulted = false,
+    setVaulted,
   } = props;
 
   return (
@@ -81,6 +115,22 @@ export default function EnvelopeForm(props: IProps) {
                 )}
               </>
             )}
+            {newEnvelopeName && setHidden && setVaulted && (
+              <View className="w-full gap-1 border-t border-my-white-light/20 pt-3 mt-1">
+                <ToggleRow
+                  label="Hide this nvelope"
+                  helpText="Tucks it out of the main grid and totals. Fund or unhide it anytime from Hidden & Vaulted."
+                  checked={hidden}
+                  onToggle={() => setHidden(!hidden)}
+                />
+                <ToggleRow
+                  label="Protected / Emergency Vault"
+                  helpText="Withdrawals need an extra confirmation. Good fit for an Emergency Fund."
+                  checked={vaulted}
+                  onToggle={() => setVaulted(!vaulted)}
+                />
+              </View>
+            )}
             {newEnvelopeName && (
               <Btn
                 onPress={
@@ -93,6 +143,8 @@ export default function EnvelopeForm(props: IProps) {
                             total: newEnvelopeTotal,
                             spent: newEnvelopeSpent ?? envelope.spent,
                             order: envelope.order || 1000,
+                            hidden,
+                            vaulted,
                           },
                           false,
                         );
@@ -104,6 +156,8 @@ export default function EnvelopeForm(props: IProps) {
                           total: newEnvelopeTotal,
                           spent: 0,
                           order: 0,
+                          hidden,
+                          vaulted,
                         });
                       }
                 }

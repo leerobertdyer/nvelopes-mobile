@@ -10,6 +10,7 @@ import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { useAuth } from "../../context/AuthContext/useAuth";
 import Btn from "../Buttons/Btn";
 import Toast from "react-native-toast-message";
+import { reportError } from "../../util/errorLogger";
 
 interface LoginError {
   code: string;
@@ -57,6 +58,9 @@ export default function LoginForm() {
           }
         } catch (signupError: unknown) {
           const signupCode = (signupError as LoginError).code;
+          if (signupCode !== "auth/email-already-in-use") {
+            reportError(signupError, { area: "auth", action: "signup", code: signupCode });
+          }
           Toast.show({
             type: "error",
             text1:
@@ -66,6 +70,7 @@ export default function LoginForm() {
           });
         }
       } else {
+        reportError(error, { area: "auth", action: "login", code });
         Toast.show({
           type: "error",
           text1: "Something went wrong. Please try again.",
@@ -93,7 +98,7 @@ export default function LoginForm() {
       setShowForgotPassword(false);
       setForgotEmail("");
     } catch (err: unknown) {
-      console.error("Password reset failed:", err);
+      reportError(err, { area: "auth", action: "sendPasswordResetEmail" });
       Toast.show({
         type: "error",
         text1:

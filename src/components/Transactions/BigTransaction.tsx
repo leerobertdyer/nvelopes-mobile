@@ -24,7 +24,7 @@ export default function BigTransaction({
   const { budgets, activeBudgetId } = useBudget();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const actor = getTransactionActorLabel(t, user);
+  const actor = getTransactionActorLabel(t);
   const workingTimestamp = t.modifiedAt ?? t.createdAt;
   const isOwner = !!user && budgets.find((b) => b.id === activeBudgetId)?.ownerId === user.uid;
 
@@ -51,9 +51,9 @@ export default function BigTransaction({
       <ConfirmOverlay borderClassName="border-my-black-dark">
         <MyText className="text-xl font-bold text-my-black-dark text-center">Transaction</MyText>
         <View className="gap-1 items-center">
-          <MyText className="text-my-black-dark">{format(workingTimestamp.toDate(), "MM/dd/yyyy")}</MyText>
-          <MyText className="text-my-black-dark">{actor}</MyText>
-          <MyText className="text-center text-my-black-dark text-sm">{getTransactionDescription(t)}</MyText>
+          <MyText className="text-my-black-dark text-sm">{format(workingTimestamp.toDate(), "MMM d, yyyy • h:mm a")}</MyText>
+          <MyText className="text-my-black-light text-xs uppercase">By {actor}</MyText>
+          <MyText className="text-center text-my-black-dark text-sm mt-1">{getTransactionDescription(t)}</MyText>
           {t.note ? (
             <MyText className="text-center text-my-black-light text-sm">{`Reason: ${t.note}`}</MyText>
           ) : null}

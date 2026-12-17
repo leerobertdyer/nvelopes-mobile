@@ -4,8 +4,7 @@ import CreateLoginWithEmail from "../components/Forms/CreateLoginWithEmail";
 import { useAuth } from "../context/AuthContext/useAuth";
 import { useBudget } from "../context/BudgetContext/useBudget";
 import { sendPasswordResetEmailToUser } from "../firebase/emailAndPassword";
-import { updateUserDisplayName } from "../firebase/editData";
-import auth from "@react-native-firebase/auth";
+import { updateUsername } from "../firebase/editData";
 import { deleteAccount } from "../firebase/deleteAccount";
 import { Pressable, ScrollView, View, Linking } from "react-native";
 import Btn from "../components/Buttons/Btn";
@@ -35,14 +34,14 @@ export function SettingsContent({
   onSettingsTabChange,
   defaultTab = "ACCOUNT",
 }: SettingsContentProps = {}) {
-  const { user, setUser } = useAuth();
+  const { user, username, setUsername } = useAuth();
   const { setActiveBudgetId } = useBudget();
-  const [displayNameInput, setDisplayNameInput] = useState("");
-  const [isSavingDisplayName, setIsSavingDisplayName] = useState(false);
+  const [usernameInput, setUsernameInput] = useState("");
+  const [isSavingUsername, setIsSavingUsername] = useState(false);
 
   useEffect(() => {
-    setDisplayNameInput(user?.displayName ?? "");
-  }, [user?.displayName]);
+    setUsernameInput(username ?? user?.displayName ?? "");
+  }, [username, user?.displayName]);
   const [internalTab, setInternalTab] = useState<SettingsTab>(defaultTab);
   const tab = controlledTab ?? internalTab;
   const setTab = onSettingsTabChange ?? setInternalTab;
@@ -75,19 +74,19 @@ export function SettingsContent({
     setHasPassword(true);
   }
 
-  async function handleSaveDisplayName() {
-    if (!user || !displayNameInput.trim() || isSavingDisplayName) return;
-    setIsSavingDisplayName(true);
+  async function handleSaveUsername() {
+    if (!user || !usernameInput.trim() || isSavingUsername) return;
+    setIsSavingUsername(true);
     try {
-      const ok = await updateUserDisplayName(user, displayNameInput);
+      const ok = await updateUsername(user, usernameInput);
       if (ok) {
-        setUser(auth().currentUser);
+        setUsername(usernameInput.trim());
         Toast.show({ type: "success", text1: "Name saved" });
       } else {
         Toast.show({ type: "error", text1: "Failed to save name" });
       }
     } finally {
-      setIsSavingDisplayName(false);
+      setIsSavingUsername(false);
     }
   }
 
@@ -223,23 +222,23 @@ export function SettingsContent({
                     <View className="gap-2">
                       <MyText className="text-my-black-light text-xs">Name shown on transactions</MyText>
                       <Input
-                        id="displayName"
+                        id="username"
                         surface="light"
                         placeholder="e.g. Erin"
-                        value={displayNameInput}
-                        onChange={setDisplayNameInput}
+                        value={usernameInput}
+                        onChange={setUsernameInput}
                       />
                       <Btn
                         subtle
                         color="gold"
-                        text={isSavingDisplayName ? "Saving…" : "Save name"}
+                        text={isSavingUsername ? "Saving…" : "Save name"}
                         h="h-[2.5rem]"
                         disabled={
-                          isSavingDisplayName ||
-                          !displayNameInput.trim() ||
-                          displayNameInput.trim() === (user.displayName ?? "")
+                          isSavingUsername ||
+                          !usernameInput.trim() ||
+                          usernameInput.trim() === (username ?? "")
                         }
-                        onPress={handleSaveDisplayName}
+                        onPress={handleSaveUsername}
                       />
                     </View>
 

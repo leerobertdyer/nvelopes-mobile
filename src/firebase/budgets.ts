@@ -3,6 +3,7 @@ import type { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { MONTHLY, BUDGET_DATA_DOC_ID } from "../constants";
 import { buildDemoSeedPayload } from "./demoSeedData";
 import type { BudgetMeta, Interval, NvelopesTransaction } from "../types";
+import { reportError } from "../util/errorLogger";
 
 type User = FirebaseAuthTypes.User;
 
@@ -24,7 +25,7 @@ const defaultBudgetName = (user: User) => (user?.email ? `${user.email}'s Budget
  */
 export async function createFirstBudget(user: User, name?: string): Promise<string | null> {
   if (!user) {
-    console.error("createFirstBudget: No user provided");
+    reportError(new Error("createFirstBudget: No user provided"), { area: "budgets", action: "createFirstBudget" });
     return null;
   }
   const budgetName = name ?? defaultBudgetName(user);
@@ -60,7 +61,7 @@ export async function createFirstBudget(user: User, name?: string): Promise<stri
     await userBudgetRef.set(userBudgetDoc);
     return budgetId;
   } catch (error) {
-    console.error("createFirstBudget failed:", error);
+    reportError(error, { area: "budgets", action: "createFirstBudget" });
     return null;
   }
 }
@@ -107,7 +108,7 @@ export async function createBudget(
     await userBudgetRef.set(userBudgetDoc);
     return budgetId;
   } catch (error) {
-    console.error("createBudget failed:", error);
+    reportError(error, { area: "budgets", action: "createBudget" });
     return null;
   }
 }
@@ -154,7 +155,6 @@ export async function getAllBudgetData(budgetId: string): Promise<BudgetMeta> {
 export async function deleteBudgetAsOwner(ownerId: string, budgetId: string): Promise<boolean> {
   try {
     const meta = await getBudgetMeta(budgetId);
-    console.log("[nvelope invite] meta:", meta, "ownerId:", ownerId);
     if (!meta || meta.ownerId !== ownerId) return false;
     const dataRef = budgetDataRef(budgetId);
     for (const uid of meta.memberIds) {
@@ -165,7 +165,7 @@ export async function deleteBudgetAsOwner(ownerId: string, budgetId: string): Pr
     await budgetRef(budgetId).delete();
     return true;
   } catch (error) {
-    console.error("deleteBudgetAsOwner failed:", error);
+    reportError(error, { area: "budgets", action: "deleteBudgetAsOwner" });
     return false;
   }
 }
@@ -182,7 +182,7 @@ export async function leaveBudget(userId: string, budgetId: string): Promise<boo
     await userBudgetRef.delete();
     return true;
   } catch (error) {
-    console.error("leaveBudget failed:", error);
+    reportError(error, { area: "budgets", action: "leaveBudget" });
     return false;
   }
 }
@@ -199,7 +199,7 @@ export async function removeMemberFromBudget(ownerId: string, budgetId: string, 
     await userBudgetRef.delete();
     return true;
   } catch (error) {
-    console.error("removeMemberFromBudget failed:", error);
+    reportError(error, { area: "budgets", action: "removeMemberFromBudget" });
     return false;
   }
 }
@@ -218,7 +218,7 @@ export async function updateBudgetName(budgetId: string, _userId: string, newNam
     }
     return true;
   } catch (error) {
-    console.error("updateBudgetName failed:", error);
+    reportError(error, { area: "budgets", action: "updateBudgetName" });
     return false;
   }
 }
@@ -249,7 +249,7 @@ export async function completeDemoWithDefaults(user: User): Promise<string | nul
     await userBudgetRef.update({ name: seed.budgetName });
     return budgetId;
   } catch (error) {
-    console.error("completeDemoWithDefaults failed:", error);
+    reportError(error, { area: "budgets", action: "completeDemoWithDefaults" });
     return null;
   }
 }
@@ -259,7 +259,7 @@ export async function getTransactions(budgetId: string): Promise<NvelopesTransac
     const snapshot = await firestore().collection(`budgets/${budgetId}/transactions`).orderBy("createdAt", "desc").get();
     return snapshot.docs.map((doc) => doc.data() as NvelopesTransaction);
   } catch (error) {
-    console.error("getTransaction error: ", error);
+    reportError(error, { area: "budgets", action: "getTransactions" });
   }
   return [];
 }

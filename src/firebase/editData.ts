@@ -5,21 +5,12 @@ import type { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { budgetDataRef } from "./budgets";
 import { cleanPaymentsForFirebase, createTransactionId } from "../util/util";
 import { roundDollars } from "../util/bankStyleMoney";
+import { getCachedUsername } from "../context/AuthContext/usernameCache";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { reportError } from "../util/errorLogger";
 
 type Timestamp = FirebaseFirestoreTypes.Timestamp;
 type User = FirebaseAuthTypes.User;
-
-/** True if a Firestore error is a permission-denied, e.g. from a request racing a logout. */
-function isPermissionDeniedError(error: unknown): boolean {
-  const code = (error as { code?: string })?.code;
-  return (
-    code === "firestore/permission-denied" ||
-    code === "permission-denied" ||
-    code === "permission_denied" ||
-    /permission/i.test(String((error as { message?: string })?.message ?? ""))
-  );
-}
 
 export async function addTransaction(t: NvelopesTransaction, budgetId: string) {
   try {
@@ -29,12 +20,14 @@ export async function addTransaction(t: NvelopesTransaction, budgetId: string) {
       ? {
           ...t,
           createdByUid: t.createdByUid ?? currentUser.uid,
-          createdByName: t.createdByName ?? (currentUser.displayName?.trim() || t.createdBy),
+          createdByName:
+            t.createdByName ?? (getCachedUsername()?.trim() || currentUser.displayName?.trim() || t.createdBy),
         }
       : t;
+    if (enriched.amount !== undefined) enriched.amount = roundDollars(enriched.amount);
     await firestore().collection(`budgets/${budgetId}/transactions`).doc(enriched.id).set(enriched);
   } catch (error) {
-    console.error("Error adding transaction: ", error);
+    reportError(error, { area: "transactions", action: "addTransaction" });
   }
 }
 
@@ -44,7 +37,7 @@ export async function deleteTransaction(transactionId: string, budgetId: string)
     await firestore().collection(`budgets/${budgetId}/transactions`).doc(transactionId).delete();
     return true;
   } catch (error) {
-    console.error("Error deleting transaction: ", error);
+    reportError(error, { area: "transactions", action: "deleteTransaction" });
     return false;
   }
 }
@@ -76,7 +69,7 @@ export async function createUserProfile(user: { uid: string; email: string | nul
     );
     return true;
   } catch (e) {
-    console.error("Failed to create user profile document:", e);
+    reportError(e, { area: "auth", action: "createUserProfile" });
     return false;
   }
 }
@@ -93,7 +86,27 @@ export async function updateUserDisplayName(user: User, displayName: string): Pr
       .set({ displayName: trimmed, updatedAt: firestore.FieldValue.serverTimestamp() }, { merge: true });
     return true;
   } catch (e) {
-    console.error("Failed to update display name:", e);
+    reportError(e, { area: "auth", action: "updateUserDisplayName" });
+    return false;
+  }
+}
+
+/**
+ * Sets the single-word username shown on transactions, stored on the user's Firestore
+ * profile. Kept separate from the Firebase Auth displayName so it can be short/casual
+ * without touching the account's real name; addTransaction prefers it over displayName.
+ */
+export async function updateUsername(user: User, username: string): Promise<boolean> {
+  const trimmed = username.trim();
+  if (!trimmed) return false;
+  try {
+    await firestore()
+      .collection("users")
+      .doc(user.uid)
+      .set({ username: trimmed, updatedAt: firestore.FieldValue.serverTimestamp() }, { merge: true });
+    return true;
+  } catch (e) {
+    reportError(e, { area: "auth", action: "updateUsername" });
     return false;
   }
 }
@@ -112,12 +125,13 @@ export async function updateBudgetStateAndDBB(
 export async function editEnvelopes(envelopes: Nvelope[], budgetId: string) {
   const toFixedEnvelopes = envelopes.map((e: Nvelope) => ({
     ...e,
-    total: Number(e.total.toFixed(2)),
+    total: roundDollars(e.total),
+    spent: roundDollars(e.spent),
   }));
   try {
     await budgetDataRef(budgetId).update({ envelopes: toFixedEnvelopes });
   } catch (error) {
-    console.error("Firebase, editEnvelopes Failed", error);
+    reportError(error, { area: "firestore", action: "editEnvelopes" });
   }
 }
 
@@ -127,11 +141,24 @@ export async function editPayments(p: Payment[], budgetId: string) {
     const bSec = b.dueDate?.seconds ?? Number.MAX_SAFE_INTEGER;
     return aSec - bSec;
   });
-  const cleanedPayments = cleanPaymentsForFirebase(sortedPayments);
+  const roundedPayments = sortedPayments.map((payment) => ({
+    ...payment,
+    amount: roundDollars(payment.amount),
+    ...(payment.total != null ? { total: roundDollars(payment.total) } : {}),
+    ...(payment.originalTotal != null ? { originalTotal: roundDollars(payment.originalTotal) } : {}),
+    ...(payment.paidAmounts
+      ? {
+          paidAmounts: Object.fromEntries(
+            Object.entries(payment.paidAmounts).map(([key, value]) => [key, roundDollars(value)]),
+          ),
+        }
+      : {}),
+  }));
+  const cleanedPayments = cleanPaymentsForFirebase(roundedPayments);
   try {
     await budgetDataRef(budgetId).update({ payments: cleanedPayments });
   } catch (error) {
-    console.error("Firebase, editPayments Failed", error);
+    reportError(error, { area: "firestore", action: "editPayments" });
   }
 }
 
@@ -139,7 +166,7 @@ export async function editPayPeriodInterval(i: Interval, budgetId: string) {
   try {
     await budgetDataRef(budgetId).update({ payPeriodInterval: i });
   } catch (error) {
-    console.error("Firebase, editInterval Failed", error);
+    reportError(error, { area: "firestore", action: "editPayPeriodInterval" });
   }
 }
 
@@ -147,7 +174,7 @@ export async function editIsNewUser(isNewUser: boolean, budgetId: string) {
   try {
     await budgetDataRef(budgetId).update({ isNewUser });
   } catch (error) {
-    console.error("Firebase, editIsNewUser Failed", error);
+    reportError(error, { area: "firestore", action: "editIsNewUser" });
   }
 }
 
@@ -156,7 +183,7 @@ export async function editPayDate(payDate: Date, budgetId: string) {
   try {
     await budgetDataRef(budgetId).update({ payDate: date });
   } catch (error) {
-    console.error("Firebase, editPayDate Failed", error);
+    reportError(error, { area: "firestore", action: "editPayDate" });
   }
 }
 
@@ -166,7 +193,7 @@ export async function editTotalSpendingBudget(newTotal: number, budgetId: string
     // caller never lands in the DB as e.g. -0.000000003 (see roundDollars).
     await budgetDataRef(budgetId).update({ totalSpendingBudget: roundDollars(newTotal) });
   } catch (error) {
-    console.error("Firebase, editTotalSpendingBudget Failed", error);
+    reportError(error, { area: "firestore", action: "editTotalSpendingBudget" });
   }
 }
 
@@ -232,10 +259,8 @@ export async function shouldBackupUserDataSafe(user: User, budgetId: string) {
     return timeSinceLastBackup > FOUR_HOURS_MS;
   } catch (error) {
     // Permission-denied here usually just means the user logged out while this
-    // check was in flight - not a real error, so skip the noisy log.
-    if (!isPermissionDeniedError(error)) {
-      console.error("Error in shouldBackupUserDataSafe:", error);
-    }
+    // check was in flight - reportError already skips that case.
+    reportError(error, { area: "backup", action: "shouldBackupUserDataSafe" });
     return false;
   }
 }
@@ -273,10 +298,8 @@ export async function backupUserDataSafe(user: User, budgetId: string) {
     await pruneOldBackups(user.uid, 30);
   } catch (error) {
     // Permission-denied here usually just means the user logged out while this
-    // backup was in flight - not a real error, so skip the noisy log.
-    if (!isPermissionDeniedError(error)) {
-      console.error("Error in backupUserDataSafe:", error);
-    }
+    // backup was in flight - reportError already skips that case.
+    reportError(error, { area: "backup", action: "backupUserDataSafe" });
   }
 }
 
@@ -289,7 +312,7 @@ export async function getSafeBackups(user: User, budgetId: string) {
     const forBudget = backupsForBudget(snapshot.docs, budgetId);
     return forBudget.map((d) => ({ id: d.id, ...d.data() }));
   } catch (error) {
-    console.error("Error getting safe backups:", error);
+    reportError(error, { area: "backup", action: "getSafeBackups" });
     return [];
   }
 }
@@ -312,13 +335,6 @@ export async function restoreFromSafeBackup(backupId: string, user: User, budget
     const backupSnap = await backupDocRef.get();
     if (!backupSnap.exists) return null;
     const b = backupSnap.data();
-    const d0 = b?.payments?.[0]?.dueDate;
-    console.log("[BACKUP RAW]", {
-      isTimestamp: d0 instanceof firestore.Timestamp,
-      hasToDate: typeof d0?.toDate === "function",
-      keys: d0 && typeof d0 === "object" ? Object.keys(d0) : null,
-      value: d0,
-    });
     if (!b) return;
     await editTotalSpendingBudget(Number(b.totalSpendingBudget), budgetId);
     await editEnvelopes(b.nvelopes ?? [], budgetId);
@@ -335,7 +351,7 @@ export async function restoreFromSafeBackup(backupId: string, user: User, budget
     );
     return b;
   } catch (error) {
-    console.error("Error restoring from safe backup:", error);
+    reportError(error, { area: "backup", action: "restoreFromSafeBackup" });
     return null;
   }
 }
@@ -357,7 +373,7 @@ async function pruneOldBackups(userId: string, keepCount: number) {
       await firestore().doc(`userBackups/${userId}/backups/${docToDelete.id}`).delete();
     }
   } catch (error) {
-    console.error("Error pruning old backups:", error);
+    reportError(error, { area: "backup", action: "pruneOldBackups" });
   }
 }
 
@@ -401,7 +417,7 @@ export async function saveToAsyncStorageBackup(userData: {
     // Overwrite any existing backup (only keep most recent)
     await AsyncStorage.setItem(ASYNCSTORAGE_BACKUP_KEY, JSON.stringify(backup));
   } catch (error) {
-    console.error("Error saving to localStorage:", error);
+    reportError(error, { area: "backup", action: "saveToAsyncStorageBackup" });
   }
 }
 
@@ -414,7 +430,7 @@ export async function getAsyncStorageBackup(): Promise<AsyncStorageBackup | null
     if (!stored) return null;
     return JSON.parse(stored) as AsyncStorageBackup;
   } catch (error) {
-    console.error("Error reading localStorage backup:", error);
+    reportError(error, { area: "backup", action: "getAsyncStorageBackup" });
     return null;
   }
 }
@@ -425,9 +441,8 @@ export async function getAsyncStorageBackup(): Promise<AsyncStorageBackup | null
 export async function clearAsyncStorageBackup(): Promise<void> {
   try {
     await AsyncStorage.removeItem(ASYNCSTORAGE_BACKUP_KEY);
-    console.log("🗑️ Cleared localStorage backup");
   } catch (error) {
-    console.error("Error clearing localStorage backup:", error);
+    reportError(error, { area: "backup", action: "clearAsyncStorageBackup" });
   }
 }
 
@@ -485,7 +500,7 @@ export async function restoreFromAsyncStorageBackup(
     await clearAsyncStorageBackup();
     return { payments, envelopes, totalSpendingBudget };
   } catch (error) {
-    console.error("Error restoring from AsyncStorage backup:", error);
+    reportError(error, { area: "backup", action: "restoreFromAsyncStorageBackup" });
     return null;
   }
 }

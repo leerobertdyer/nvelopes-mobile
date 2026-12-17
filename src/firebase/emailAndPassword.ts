@@ -5,25 +5,13 @@ export async function sendPasswordResetEmailToUser(email: string): Promise<void>
 }
 
 export async function createUserEmailPass(email: string, password: string) {
-  try {
-    const userCredential = await auth().createUserWithEmailAndPassword(email, password);
-    return userCredential.user;
-  } catch (error: unknown) {
-    const errorCode = (error as { code: string }).code;
-    const errorMessage = (error as { message: string }).message;
-    console.error('Error creating user:', { errorCode, errorMessage });
-    throw error;
-  }
+  // Errors are rethrown; the caller (LoginForm) reports unexpected ones via reportError.
+  const userCredential = await auth().createUserWithEmailAndPassword(email, password);
+  return userCredential.user;
 }
 
 export async function loginWithEmailAndPassword(email: string, password: string) {
-  try {
-    const userCredential = await auth().signInWithEmailAndPassword(email, password);
-    return userCredential.user;
-  } catch (error: unknown) {
-    const errorCode = (error as { code: string }).code;
-    const errorMessage = (error as { message: string }).message;
-    // expected for new users — the caller falls back to signup, don't spam console.error
-    throw error;
-  }
+  // Expected to throw for new users - the caller falls back to signup, so no logging here.
+  const userCredential = await auth().signInWithEmailAndPassword(email, password);
+  return userCredential.user;
 }

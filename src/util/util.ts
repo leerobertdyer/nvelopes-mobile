@@ -31,6 +31,7 @@ import {
 import firestore from "@react-native-firebase/firestore";
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
+import { roundDollars } from "./bankStyleMoney";
 type User = FirebaseAuthTypes.User;
 type Timestamp = FirebaseFirestoreTypes.Timestamp;
 const { Timestamp } = firestore;
@@ -565,7 +566,7 @@ export function rollSnowballOnPayoff(
   payDate: Timestamp | null | undefined,
 ): Payment[] {
   const existing = payments.find((p) => p.id === SNOWBALL_PAYMENT_ID);
-  const newAmount = (existing?.amount ?? 0) + (paidOffPayment.amount ?? 0);
+  const newAmount = roundDollars((existing?.amount ?? 0) + (paidOffPayment.amount ?? 0));
   return upsertSnowballRow(payments, newAmount, payDate);
 }
 
@@ -593,14 +594,14 @@ export function applyPayoffSurplusToTarget(payments: Payment[], targetId: string
     return { payments, applied: 0, leftover: Math.max(0, remainder), paidOff: null };
   }
   const currentTotal = target.total ?? 0;
-  const applied = Math.min(currentTotal, remainder);
-  const newTotal = Math.max(0, currentTotal - applied);
+  const applied = roundDollars(Math.min(currentTotal, remainder));
+  const newTotal = roundDollars(Math.max(0, currentTotal - applied));
   const updatedTarget = { ...target, total: newTotal };
   const updatedPayments = payments.map((p) => (p.id === targetId ? updatedTarget : p));
   return {
     payments: updatedPayments,
     applied,
-    leftover: remainder - applied,
+    leftover: roundDollars(remainder - applied),
     paidOff: newTotal <= 0 ? updatedTarget : null,
   };
 }
@@ -771,7 +772,7 @@ function getSplitPaymentOccurrencesInRange(
 
   // Split a recurring bill across the pay periods in the current month
   const periodCount = Math.max(getPayPeriodsInMonth(payDate, payPeriodInterval, today), 1);
-  const splitAmount = Number((payment.amount / periodCount).toFixed(2));
+  const splitAmount = roundDollars(payment.amount / periodCount);
 
   // payDate is the user's pay date (could be recent or in the past).
   // To find ALL pay dates in the display range:
@@ -1004,15 +1005,18 @@ export function getTransactionDescription(t: { description?: string; note?: stri
   return desc.replace(/^Spent Cash Reason:/i, "Spent cash:").replace(/^Added Cash:/i, "Added cash:");
 }
 
-/** Display label for a transaction's author: "You", their name, or the part of their email before @. */
-export function getTransactionActorLabel(
-  t: { createdBy: string; createdByUid?: string; createdByName?: string },
-  currentUser?: { uid: string; email: string | null } | null,
-): string {
-  if (currentUser && (t.createdByUid === currentUser.uid || t.createdBy === currentUser.email || t.createdBy === currentUser.uid)) {
-    return "You";
+/**
+ * Single-word display label for a transaction's author: their username/first name,
+ * or the part of their email before @. Same resolution for every viewer (including
+ * the author themselves) so budget history reads consistently for everyone sharing it.
+ */
+export function getTransactionActorLabel(t: { createdBy: string; createdByName?: string }): string {
+  const name = t.createdByName?.trim();
+  if (name && name !== t.createdBy) {
+    // Legacy rows may have snapshotted a full display name (e.g. "Lee Dyer") - collapse to first token.
+    const firstToken = name.split(/\s+/)[0];
+    if (firstToken) return firstToken;
   }
-  if (t.createdByName && t.createdByName !== t.createdBy) return t.createdByName;
   const at = t.createdBy.indexOf("@");
   return at > 0 ? t.createdBy.slice(0, at) : t.createdBy;
 }

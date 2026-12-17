@@ -5,6 +5,8 @@ import Entypo from "@expo/vector-icons/Entypo";
 import firestore from "@react-native-firebase/firestore";
 import { format, parse } from "date-fns";
 import Toast from "react-native-toast-message";
+import { reportError } from "../util/errorLogger";
+import { maybeRequestReviewForMilestone } from "../util/reviewPrompt";
 import Loading from "../components/Loading";
 import CongratsPaidOffModal from "../components/Payments/CongratsPaidOffModal";
 import ExtraPaymentModal from "../components/Payments/ExtraPaymentModal";
@@ -206,8 +208,8 @@ export default function Debt() {
         id: createTransactionId(user),
         type: "SNOWBALL",
         createdAt: firestore.Timestamp.now(),
-        amount: n,
-        description: `Manually set snowball to $${n}`,
+        amount: roundDollars(n),
+        description: `Manually set snowball to $${n.toFixed(2)}`,
         createdBy: user.email ?? user.uid,
       },
       budgetId: activeBudgetId,
@@ -280,7 +282,7 @@ export default function Debt() {
       Toast.show({ type: "success", text1: "Snowball target updated" });
       setShowSnowballTarget(false);
     } catch (error) {
-      console.error(`There was an issue changing snowball targets: ${error}`);
+      reportError(error, { area: "payments", action: "handleSnowballTargetChange" });
       Toast.show({
         type: "error",
         text1: "Failed to update snowball target",
@@ -465,6 +467,8 @@ export default function Debt() {
         func: () => editPayments(updatedPayments, activeBudgetId),
       });
     }
+
+    if (nowPaid) void maybeRequestReviewForMilestone();
   }
 
   if (isLoading) return <Loading text="Crunching Numbers" />;
@@ -513,7 +517,7 @@ export default function Debt() {
 
           <View className="items-center flex-1">
             <MyText className="text-my-white-light/70 text-xs">
-              {extraMonthly > 0 ? `Snowball (+$${extraMonthly.toFixed(0)}/mo)` : "With Snowball"}
+              {extraMonthly > 0 ? `Snowball (+$${extraMonthly.toFixed(2)}/mo)` : "With Snowball"}
             </MyText>
             <MyText className="text-my-green-light text-base font-bold">{snowballPayoffDateStr ?? "—"}</MyText>
           </View>
@@ -573,7 +577,7 @@ export default function Debt() {
               }}
             >
               {debtsByLowestOwed.map((d) => (
-                <Picker.Item key={d.id} value={d.id} label={`${d.name} - $${(d.total ?? 0).toFixed(0)}`} />
+                <Picker.Item key={d.id} value={d.id} label={`${d.name} - $${(d.total ?? 0).toFixed(2)}`} />
               ))}
             </Picker>
           )}
@@ -833,6 +837,7 @@ export default function Debt() {
           // choices don't carry stale state from the previous debt.
           key={pendingPayoff.paidOffPayment.id}
           debtName={pendingPayoff.paidOffPayment.name}
+          originalTotal={pendingPayoff.paidOffPayment.originalTotal}
           freedUpAmount={pendingPayoff.paidOffPayment.amount ?? 0}
           remainder={pendingPayoff.remainder}
           candidates={payoffCandidates}

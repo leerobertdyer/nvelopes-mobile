@@ -2,6 +2,7 @@ import React, { Component, type ErrorInfo, type ReactNode } from "react";
 import { View } from "react-native";
 import { MyText } from "./MyText";
 import Btn from "./Buttons/Btn";
+import { reportError } from "../util/errorLogger";
 
 type Props = { children: ReactNode };
 type State = { hasError: boolean; retryKey: number };
@@ -14,7 +15,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("ErrorBoundary caught:", error, info.componentStack);
+    if (__DEV__) console.error("ErrorBoundary caught:", error, info.componentStack);
+    reportError(error, { area: "ui", action: "errorBoundary" });
   }
 
   handleRetry = () => {

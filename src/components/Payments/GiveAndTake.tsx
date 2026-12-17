@@ -1,15 +1,17 @@
 import { useState } from "react";
 import MoneyInput from "./MoneyInput";
-import { ScrollView, View } from "react-native";
+import { Modal, ScrollView, View } from "react-native";
 import RadioBtn from "../Buttons/RadioBtn";
 import { Picker } from "@react-native-picker/picker";
 import Btn from "../Buttons/Btn";
 import { Nvelope } from "../../types";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { MyText } from "../MyText";
+import { roundDollars } from "../../util/bankStyleMoney";
 import ActionButtonBar from "../Buttons/ActionButtonBar";
 import NvelopeHeader from "../Nvelopes/NvelopeHeader";
 import Spacer from "../Spacer";
+import ConfirmOverlay from "../ConfirmOverlay";
 
 interface GiveAndTakeProps {
   envelope: Nvelope;
@@ -22,14 +24,28 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
   const [amountToGiveOrTake, setAmountToGiveOrTake] = useState(0);
   const [isGiving, setIsGiving] = useState<boolean>(false);
   const [envelopeToGiveTo, setEnvelopeToGiveTo] = useState<Nvelope | null>(null);
+  const [pendingVaultWithdrawal, setPendingVaultWithdrawal] = useState<{ amount: number; run: () => void } | null>(
+    null,
+  );
   const { envelopes } = useDatabase();
 
-  const envelopeRemainder = envelope.total - envelope.spent;
-  const otherEnvelopes = envelopes.filter((e) => e.id !== envelope.id);
+  const envelopeRemainder = roundDollars(envelope.total - envelope.spent);
+  // Hidden envelopes stay tucked away as "give" destinations unless unhidden; a vaulted
+  // envelope (e.g. Emergency Fund) is still a fine place to stash money into.
+  const otherEnvelopes = envelopes.filter((e) => e.id !== envelope.id && !e.hidden);
 
   function handleClose() {
     setIsGiving(false);
     handleBack();
+  }
+
+  // This envelope is the one being withdrawn FROM - gate it behind a confirmation when vaulted.
+  function withdraw(amount: number, run: () => void) {
+    if (envelope.vaulted) {
+      setPendingVaultWithdrawal({ amount, run });
+    } else {
+      run();
+    }
   }
 
   return (
@@ -89,13 +105,13 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
             {isGiving && envelopeToGiveTo !== null ? (
               <View className="w-full items-center gap-2 mt-2">
                 <Btn
-                  onPress={() => takeAndGive(envelopeToGiveTo, amountToGiveOrTake)}
+                  onPress={() => withdraw(amountToGiveOrTake, () => takeAndGive(envelopeToGiveTo, amountToGiveOrTake))}
                   color="green"
                   text={amountToGiveOrTake > 0 ? `Give $${amountToGiveOrTake.toFixed(2)}` : "Give"}
                   disabled={amountToGiveOrTake <= 0}
                 />
                 <Btn
-                  onPress={() => takeAndGive(envelopeToGiveTo, envelopeRemainder)}
+                  onPress={() => withdraw(envelopeRemainder, () => takeAndGive(envelopeToGiveTo, envelopeRemainder))}
                   color="gold"
                   text={`Give All $${envelopeRemainder.toFixed(2)}`}
                   disabled={envelopeRemainder <= 0}
@@ -105,13 +121,13 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
               !isGiving && (
                 <View className="w-full items-center gap-2 mt-2">
                   <Btn
-                    onPress={() => takeFromEnvelope(amountToGiveOrTake)}
+                    onPress={() => withdraw(amountToGiveOrTake, () => takeFromEnvelope(amountToGiveOrTake))}
                     color="gold"
                     text={amountToGiveOrTake > 0 ? `Take $${amountToGiveOrTake.toFixed(2)}` : "Take"}
                     disabled={amountToGiveOrTake <= 0}
                   />
                   <Btn
-                    onPress={() => takeFromEnvelope(envelopeRemainder)}
+                    onPress={() => withdraw(envelopeRemainder, () => takeFromEnvelope(envelopeRemainder))}
                     color="green"
                     text={`Take All $${envelopeRemainder.toFixed(2)}`}
                     disabled={envelopeRemainder <= 0}
@@ -124,6 +140,30 @@ export default function GiveAndTake({ envelope, handleBack, takeAndGive, takeFro
           <Spacer h={1} />
           <ActionButtonBar n={envelope} onBack={handleClose} />
         </ScrollView>
+
+        {pendingVaultWithdrawal && (
+          <Modal transparent animationType="fade" onRequestClose={() => setPendingVaultWithdrawal(null)}>
+            <ConfirmOverlay borderClassName="border-my-blue-dark">
+              <MyText className="text-my-black-dark text-center text-lg font-bold">Withdraw from protected vault?</MyText>
+              <MyText className="text-my-black-dark text-center text-sm">
+                &quot;{envelope.name}&quot; is a protected vault envelope. Withdraw ${pendingVaultWithdrawal.amount.toFixed(2)}?
+              </MyText>
+              <View className="gap-2 items-center justify-center w-full mt-1">
+                <Btn
+                  color="gold"
+                  w="w-full"
+                  h="h-[3.25rem]"
+                  text="Withdraw"
+                  onPress={() => {
+                    pendingVaultWithdrawal.run();
+                    setPendingVaultWithdrawal(null);
+                  }}
+                />
+                <Btn color="red" w="w-full" h="h-[3.25rem]" text="Cancel" onPress={() => setPendingVaultWithdrawal(null)} />
+              </View>
+            </ConfirmOverlay>
+          </Modal>
+        )}
     </View>
   );
 }

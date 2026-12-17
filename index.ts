@@ -1,5 +1,7 @@
 
 
+import { reportError } from './src/util/errorLogger';
+
 const originalConsoleError = console.error;
 console.error = (...args) => {
   originalConsoleError(...args);
@@ -9,10 +11,13 @@ console.error = (...args) => {
 };
 
 ErrorUtils?.setGlobalHandler?.((error, isFatal) => {
-  console.log('=== GLOBAL ERROR ===');
-  console.log('message:', error.message);
-  console.log('stack:', error.stack);
-  console.log('isFatal:', isFatal);
+  if (__DEV__) {
+    console.log('=== GLOBAL ERROR ===');
+    console.log('message:', error.message);
+    console.log('stack:', error.stack);
+    console.log('isFatal:', isFatal);
+  }
+  reportError(error, { area: 'global', action: isFatal ? 'uncaughtFatalError' : 'uncaughtError' });
 });
 
 import { registerRootComponent } from 'expo';

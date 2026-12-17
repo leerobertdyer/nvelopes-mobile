@@ -12,6 +12,7 @@ import { roundDollars } from "../../util/bankStyleMoney";
 import auth from "@react-native-firebase/auth";
 import firestore from "@react-native-firebase/firestore";
 import { isFirestorePermissionDenied } from "../../firebase/firestoreErrors";
+import { reportError } from "../../util/errorLogger";
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 
 type Timestamp = FirebaseFirestoreTypes.Timestamp;
@@ -152,7 +153,7 @@ export default function DatabaseProvider({
           setDbError(null);
           resetBudgetDocResolution();
         } else {
-          console.error("❌ Firebase listener error:", error);
+          reportError(error, { area: "database", action: "budgetDataListener" });
           setDbError(`Database error: ${error.message}. Please try again.`);
         }
         setIsLoadingDb(false);

@@ -20,6 +20,7 @@ import AcceptInvite from "./src/screens/budgets/AcceptInvites";
 import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { ensureFirstLaunchRecorded, maybeRequestReviewForTimeElapsed } from "./src/util/reviewPrompt";
 
 // This is the default configuration
 configureReanimatedLogger({
@@ -84,6 +85,11 @@ function GlobalLayout() {
       SplashScreen.hideAsync();
     }
   }, [loaded, error]);
+
+  // Review prompt: record first-ever launch, then check the time-based follow-up asks on open.
+  useEffect(() => {
+    void ensureFirstLaunchRecorded().then(() => maybeRequestReviewForTimeElapsed());
+  }, []);
   const insets = useSafeAreaInsets();
 
   if (!loaded && !error) return null;

@@ -17,15 +17,17 @@ export default function SuggestionChips({
   if (suggestions.length === 0) return null;
   return (
     <View className="flex-row flex-wrap gap-1.5 justify-center">
-      {suggestions.map((s) => (
+      {suggestions.map((s, i) => (
         <Pressable
-          key={s.value}
+          key={`${s.value}-${i}`}
           onPress={() => onSelect(s.value)}
           accessibilityRole="button"
           accessibilityLabel={`Use ${s.label}`}
-          className="rounded-full border border-my-black-light bg-white px-2.5 py-1"
+          className="max-w-[9.5rem] max-h-[1.75rem] justify-center rounded-full border border-my-black-light bg-white px-2.5 py-1 overflow-hidden"
         >
-          <MyText className="text-[11px] font-bold text-my-black-light">{s.label}</MyText>
+          <MyText numberOfLines={1} ellipsizeMode="tail" className="text-[11px] font-bold text-my-black-light">
+            {s.label}
+          </MyText>
         </Pressable>
       ))}
     </View>

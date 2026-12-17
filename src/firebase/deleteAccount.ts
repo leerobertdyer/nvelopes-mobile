@@ -4,6 +4,7 @@ import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Platform } from "react-native";
 import { deleteBudgetAsOwner } from "./budgets";
+import { reportError } from "../util/errorLogger";
 
 export type DeleteAccountResult =
   | { success: true }
@@ -139,6 +140,7 @@ export async function deleteAccount(options?: { password?: string }): Promise<De
     await user.delete();
     return { success: true };
   } catch (e: unknown) {
+    reportError(e, { area: "auth", action: "deleteAccount" });
     const message = e instanceof Error ? e.message : "Failed to delete account";
     return { success: false, error: String(message) };
   }

@@ -11,6 +11,7 @@ import Input from "../Input";
 import SuggestionChips from "../SuggestionChips";
 import { useTransactions } from "../../context/TransactionContext/useTransactions";
 import { getAmountSuggestions, getNoteSuggestions } from "../../util/transactionSuggestions";
+import { roundDollars } from "../../util/bankStyleMoney";
 
 interface NvelopeCalculatorProps {
   handleEnterAmount: (amount: number, envelope: Nvelope) => void;
@@ -30,6 +31,8 @@ export default function NvelopeCalculator({
 }: NvelopeCalculatorProps) {
   const { envelopes } = useDatabase();
   const { transactions } = useTransactions();
+  // Hidden/vaulted envelopes aren't offered in the quick-spend picker - open them directly instead.
+  const pickableEnvelopes = envelopes.filter((e) => !e.hidden && !e.vaulted);
 
   const [amount, setAmount] = useState(0);
   const [selectedEnvelope, setSelectedEnvelope] = useState<Nvelope | undefined>(
@@ -38,18 +41,18 @@ export default function NvelopeCalculator({
 
   function handleSetAmount(n: number) {
     const env = selectedEnvelope || envelope;
-    if (env && n > env.total) return;
+    if (env && n > roundDollars(env.total - env.spent)) return;
     setAmount(n);
   }
 
   function handleSetEnvelope(id: string) {
-    const env = envelopes.find((e) => e.id === id);
+    const env = pickableEnvelopes.find((e) => e.id === id);
     setSelectedEnvelope(env || undefined);
   }
 
   function spendAll() {
     handleEnterAmount(
-      Number(envelope?.total) - Number(envelope?.spent),
+      roundDollars(Number(envelope?.total) - Number(envelope?.spent)),
       selectedEnvelope || envelope!,
     );
   }
@@ -68,10 +71,8 @@ export default function NvelopeCalculator({
                   balance:{" "}
                   <MyText className="text-my-green-light ml-2">
                     $
-                    {(
-                      Number(envelope?.total) -
-                      Number(envelope?.spent) -
-                      amount
+                    {roundDollars(
+                      Number(envelope?.total) - Number(envelope?.spent) - amount,
                     ).toFixed(2)}
                   </MyText>
                 </MyText>
@@ -118,7 +119,7 @@ export default function NvelopeCalculator({
                   enabled={false}
                   value="java"
                 />
-                {envelopes.map((envelope) => (
+                {pickableEnvelopes.map((envelope) => (
                   <Picker.Item
                     key={envelope.id}
                     label={envelope.name}

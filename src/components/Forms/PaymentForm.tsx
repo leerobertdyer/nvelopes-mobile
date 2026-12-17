@@ -1,11 +1,12 @@
 import DateDropdownPicker from "./DateDropdownPicker";
 import { BIWEEKLY, MONTHLY, ONE_TIME, SPLIT, WEEKLY, YEARLY } from "../../constants";
-import type { Interval, Payment, PaymentTypeOption } from "../../types";
+import type { Interval, Payment } from "../../types";
 import { useMemo, useState } from "react";
 import { editDatabaseWithTransaction, editPayments } from "../../firebase/editData";
 import { createTransactionId, generateFreshPayment, removeVirtualIdPortion } from "../../util/util";
 import { format } from "date-fns";
 import PaymentTypeSelector from "./PaymentTypeSelector";
+import PaymentScheduleSelector from "./PaymentScheduleSelector";
 import { Pressable, ScrollView, View } from "react-native";
 import Input from "../Input";
 import { useBudget } from "../../context/BudgetContext/useBudget";
@@ -17,11 +18,26 @@ import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { MyText } from "../MyText";
 import firestore from "@react-native-firebase/firestore";
 import Toast from "react-native-toast-message";
+import { roundDollars } from "../../util/bankStyleMoney";
 
 type User = FirebaseAuthTypes.User;
 const { Timestamp } = firestore;
 
-type WizardStep = "type" | "name" | "amount" | "dueDate" | "total" | "interestRate" | "interval" | "review";
+/** Step 1: what kind of payment. Step 2 (schedule) decides one-time vs recurring independently. */
+type PaymentCategory = "BILL" | "DEBT";
+type ScheduleOption = "ONE_TIME" | "RECURRING";
+
+type WizardStep =
+  | "type"
+  | "schedule"
+  | "name"
+  | "amount"
+  | "dueDate"
+  | "total"
+  | "originalTotal"
+  | "interestRate"
+  | "interval"
+  | "review";
 
 interface IPaymentForm {
   paymentToEdit: Payment | null;
@@ -35,33 +51,42 @@ interface IPaymentForm {
   onExtraPayment?: () => void;
 }
 
-function getPaymentTypeFromPayment(p: Payment): PaymentTypeOption {
-  if (p.type === "DEBT") return "DEBT";
-  if (p.type === "ONE_TIME" || p.interval === ONE_TIME) return "ONE_TIME";
-  return "BILL";
+/** Legacy rows stored type: "ONE_TIME"; new rows always store BILL/DEBT with interval ONE_TIME instead. */
+function getPaymentCategoryFromPayment(p: Payment): PaymentCategory {
+  return p.type === "DEBT" ? "DEBT" : "BILL";
+}
+
+function getScheduleFromPayment(p: Payment): ScheduleOption {
+  return p.type === "ONE_TIME" || p.interval === ONE_TIME ? "ONE_TIME" : "RECURRING";
 }
 
 function buildWizardSteps(
   paymentToEdit: Payment | null,
-  selectedPaymentType: PaymentTypeOption | null,
+  selectedCategory: PaymentCategory | null,
+  schedule: ScheduleOption | null,
   splitBillAcrossPayPeriods: boolean,
 ): WizardStep[] {
-  if (!selectedPaymentType && !paymentToEdit) return ["type"];
+  if (!paymentToEdit) {
+    if (!selectedCategory) return ["type"];
+    if (!schedule) return ["type", "schedule"];
+  }
 
   const steps: WizardStep[] = [];
-  if (!paymentToEdit) steps.push("type");
+  if (!paymentToEdit) steps.push("type", "schedule");
   steps.push("name", "amount", "dueDate");
-  if (selectedPaymentType === "DEBT") {
-    steps.push("total", "interestRate", "interval");
-  } else if (selectedPaymentType === "BILL" && !splitBillAcrossPayPeriods) {
+  if (selectedCategory === "DEBT") {
+    steps.push("total", "originalTotal", "interestRate");
+  }
+  if (schedule === "RECURRING" && !(selectedCategory === "BILL" && splitBillAcrossPayPeriods)) {
     steps.push("interval");
   }
-  // ONE_TIME: name → amount → dueDate → review only
   steps.push("review");
   return steps;
 }
 
-/** Wizard save merges onto the stored payment so paidDates / paidAmounts / originalTotal are not dropped. */
+/** Wizard save merges onto the stored payment so paidDates / paidAmounts are not dropped.
+ * originalTotal comes from the edited form when provided (manual correction), otherwise
+ * stays whatever was already stored - payments/extra-payments never touch this field. */
 function mergeEditedPayment(stored: Payment, edits: Payment, storedId: string): Payment {
   const { id: _id, isInInterval: _virtual, ...editFields } = edits;
   return {
@@ -70,7 +95,7 @@ function mergeEditedPayment(stored: Payment, edits: Payment, storedId: string): 
     id: storedId,
     paidDates: stored.paidDates,
     paidAmounts: stored.paidAmounts,
-    originalTotal: stored.originalTotal,
+    originalTotal: editFields.originalTotal ?? stored.originalTotal,
   };
 }
 
@@ -125,9 +150,14 @@ export default function PaymentForm({
     paymentToEdit?.interestRate != null ? String(paymentToEdit.interestRate) : "",
   );
 
-  const [selectedPaymentType, setSelectedPaymentType] = useState<PaymentTypeOption | null>(
-    paymentToEdit ? getPaymentTypeFromPayment(paymentToEdit) : null,
+  const [selectedCategory, setSelectedCategory] = useState<PaymentCategory | null>(
+    paymentToEdit ? getPaymentCategoryFromPayment(paymentToEdit) : null,
   );
+  const [schedule, setSchedule] = useState<ScheduleOption | null>(
+    paymentToEdit ? getScheduleFromPayment(paymentToEdit) : null,
+  );
+  /** Once the user manually edits "Original total owed", stop auto-mirroring it from "Total owed". */
+  const [originalTotalTouched, setOriginalTotalTouched] = useState(paymentToEdit?.originalTotal != null);
 
   const [splitBillAcrossPayPeriods, setSplitBillAcrossPayPeriods] = useState(
     paymentToEdit?.interval === SPLIT && paymentToEdit?.recurring === true,
@@ -137,49 +167,53 @@ export default function PaymentForm({
   const [returnToReview, setReturnToReview] = useState(false);
 
   const wizardSteps = useMemo(
-    () => buildWizardSteps(paymentToEdit, selectedPaymentType, splitBillAcrossPayPeriods),
-    [paymentToEdit, selectedPaymentType, splitBillAcrossPayPeriods],
+    () => buildWizardSteps(paymentToEdit, selectedCategory, schedule, splitBillAcrossPayPeriods),
+    [paymentToEdit, selectedCategory, schedule, splitBillAcrossPayPeriods],
   );
 
   const stepIndex = wizardSteps.indexOf(currentStep);
   const stepNumber = stepIndex >= 0 ? stepIndex + 1 : 1;
   const stepTotal = wizardSteps.length;
 
-  function handleSelectPaymentType(type: "BILL" | "DEBT" | "ONE_TIME") {
-    setSelectedPaymentType(type);
+  function handleSelectCategory(category: PaymentCategory) {
+    setSelectedCategory(category);
+    setSchedule(null);
     setSplitBillAcrossPayPeriods(false);
+    setOriginalTotalTouched(false);
 
-    switch (type) {
-      case "BILL":
-        setInterestRateInput("");
-        setNewPayment({
-          ...newPayment,
-          type: "BILL",
-          interval: undefined,
-          recurring: undefined,
-          total: undefined,
-          interestRate: undefined,
-        });
-        break;
-      case "DEBT":
-        setNewPayment({
-          ...newPayment,
-          type: "DEBT",
-          interval: undefined,
-          recurring: undefined,
-        });
-        break;
-      case "ONE_TIME":
-        setInterestRateInput("");
-        setNewPayment({
-          ...newPayment,
-          type: "ONE_TIME",
-          interval: ONE_TIME,
-          recurring: undefined,
-          total: undefined,
-          interestRate: undefined,
-        });
-        break;
+    if (category === "BILL") {
+      setInterestRateInput("");
+      setNewPayment({
+        ...newPayment,
+        type: "BILL",
+        interval: undefined,
+        recurring: undefined,
+        total: undefined,
+        originalTotal: undefined,
+        interestRate: undefined,
+      });
+    } else {
+      setNewPayment({
+        ...newPayment,
+        type: "DEBT",
+        interval: undefined,
+        recurring: undefined,
+      });
+    }
+    setReturnToReview(false);
+    setCurrentStep("schedule");
+  }
+
+  function handleSelectSchedule(next: ScheduleOption) {
+    setSchedule(next);
+    if (next === "ONE_TIME") {
+      setSplitBillAcrossPayPeriods(false);
+      setNewPayment((prev) => ({ ...prev, interval: ONE_TIME, recurring: undefined }));
+    } else {
+      setNewPayment((prev) => ({
+        ...prev,
+        interval: prev.interval === ONE_TIME ? undefined : prev.interval,
+      }));
     }
     setReturnToReview(false);
     setCurrentStep("name");
@@ -285,7 +319,8 @@ export default function PaymentForm({
     }
     let updatedPayments: Payment[] = [];
     if (newPayment.type === "DEBT") {
-      updatedPayments = [...payments, { ...newPayment, originalTotal: newPayment.total }];
+      // Fallback safety net - the wizard always fills this via the originalTotal step.
+      updatedPayments = [...payments, { ...newPayment, originalTotal: newPayment.originalTotal ?? newPayment.total }];
     } else {
       updatedPayments = [...payments, newPayment];
     }
@@ -312,24 +347,35 @@ export default function PaymentForm({
     else await addPayment();
   }
 
-  function getPaymentTypeLabel(): string {
-    switch (selectedPaymentType) {
+  function getPaymentCategoryLabel(): string {
+    switch (selectedCategory) {
       case "BILL":
-        return splitBillAcrossPayPeriods ? "Bill (split)" : "Bill";
+        return "Bill";
       case "DEBT":
         return "Debt";
-      case "ONE_TIME":
-        return "One-time bill";
       default:
         return "";
     }
   }
 
+  function getScheduleLabel(): string {
+    if (schedule === "ONE_TIME") return "One-time";
+    if (schedule === "RECURRING") return splitBillAcrossPayPeriods ? "Recurring (split across pay periods)" : "Recurring";
+    return "—";
+  }
+
   const canSave =
-    selectedPaymentType && newPayment.name.trim() && newPayment.amount > 0 && newPayment.interval && newPayment.dueDate;
+    !!selectedCategory &&
+    newPayment.name.trim().length > 0 &&
+    newPayment.amount > 0 &&
+    !!newPayment.interval &&
+    !!newPayment.dueDate &&
+    (selectedCategory !== "DEBT" || ((newPayment.total ?? 0) > 0 && (newPayment.originalTotal ?? 0) > 0));
 
   function canProceed(step: WizardStep): boolean {
     switch (step) {
+      case "schedule":
+        return !!schedule;
       case "name":
         return newPayment.name.trim().length > 0;
       case "amount":
@@ -338,6 +384,8 @@ export default function PaymentForm({
         return true;
       case "total":
         return (newPayment.total ?? 0) > 0;
+      case "originalTotal":
+        return (newPayment.originalTotal ?? 0) > 0;
       case "interestRate":
         return true;
       case "interval":
@@ -353,6 +401,8 @@ export default function PaymentForm({
     switch (step) {
       case "type":
         return "Payment type";
+      case "schedule":
+        return "One-time or recurring?";
       case "name":
         return "Name";
       case "amount":
@@ -361,6 +411,8 @@ export default function PaymentForm({
         return "Due date";
       case "total":
         return "Total owed";
+      case "originalTotal":
+        return "Original amount owed";
       case "interestRate":
         return "Interest rate";
       case "interval":
@@ -372,7 +424,7 @@ export default function PaymentForm({
     }
   }
 
-  const showStepProgress = currentStep !== "type" || !!selectedPaymentType;
+  const showStepProgress = currentStep !== "type" || !!selectedCategory;
   const headerTitle = paymentToEdit ? "Edit Payment" : "Add Payment";
 
   return (
@@ -394,7 +446,13 @@ export default function PaymentForm({
       >
         {currentStep === "type" && (
           <View className="w-full max-w-md">
-            <PaymentTypeSelector onSelect={handleSelectPaymentType} />
+            <PaymentTypeSelector onSelect={handleSelectCategory} />
+          </View>
+        )}
+
+        {currentStep === "schedule" && (
+          <View className="w-full max-w-md">
+            <PaymentScheduleSelector onSelect={handleSelectSchedule} />
           </View>
         )}
 
@@ -431,7 +489,7 @@ export default function PaymentForm({
               }}
               placeholder="Payment amount"
             />
-            {selectedPaymentType === "BILL" && payPeriodInterval !== ("MONTHLY" as Interval) && (
+            {selectedCategory === "BILL" && schedule === "RECURRING" && payPeriodInterval !== ("MONTHLY" as Interval) && (
               <View className="flex-row items-center gap-3 w-full justify-center">
                 <MyText className="text-sm text-my-black-dark">Split across pay periods</MyText>
                 <Pressable
@@ -465,13 +523,35 @@ export default function PaymentForm({
               label="Total owed"
               value={newPayment.total ?? 0}
               onChange={(total) =>
-                setNewPayment({
-                  ...newPayment,
+                setNewPayment((prev) => ({
+                  ...prev,
                   total,
-                })
+                  // Mirror into originalTotal until the user manually edits that step.
+                  ...(!originalTotalTouched ? { originalTotal: total } : {}),
+                }))
               }
               placeholder="Total remaining balance"
             />
+          </View>
+        )}
+
+        {currentStep === "originalTotal" && (
+          <View className="w-full max-w-md gap-3 items-center">
+            <MoneyInput
+              id="originalTotal"
+              surface="light"
+              label="Original amount owed"
+              value={newPayment.originalTotal ?? newPayment.total ?? 0}
+              onChange={(originalTotal) => {
+                setOriginalTotalTouched(true);
+                setNewPayment((prev) => ({ ...prev, originalTotal }));
+              }}
+              placeholder="Original balance when this debt started"
+            />
+            <MyText className="text-xs text-my-black-dark/70 text-center">
+              Used to celebrate paying this off (e.g. &quot;Paid off $14,000 in debt!&quot;). Marking payments never changes
+              this - edit it here only to correct it.
+            </MyText>
           </View>
         )}
 
@@ -529,7 +609,10 @@ export default function PaymentForm({
           <View className="w-full max-w-md gap-4">
             <View className="rounded-md border-2 border-my-black-dark overflow-hidden bg-white px-4">
               {!paymentToEdit && (
-                <ReviewRow label="Type" value={getPaymentTypeLabel()} onPress={() => jumpToStep("type")} />
+                <>
+                  <ReviewRow label="Type" value={getPaymentCategoryLabel()} onPress={() => jumpToStep("type")} />
+                  <ReviewRow label="Schedule" value={getScheduleLabel()} onPress={() => jumpToStep("schedule")} />
+                </>
               )}
               <ReviewRow label="Name" value={newPayment.name || "—"} onPress={() => jumpToStep("name")} />
               <ReviewRow label="Amount" value={`$${newPayment.amount.toFixed(2)}`} onPress={() => jumpToStep("amount")} />
@@ -538,12 +621,17 @@ export default function PaymentForm({
                 value={format(newPayment.dueDate.toDate(), "MMM d, yyyy")}
                 onPress={() => jumpToStep("dueDate")}
               />
-              {selectedPaymentType === "DEBT" && (
+              {selectedCategory === "DEBT" && (
                 <>
                   <ReviewRow
                     label="Total owed"
                     value={`$${(newPayment.total ?? 0).toFixed(2)}`}
                     onPress={() => jumpToStep("total")}
+                  />
+                  <ReviewRow
+                    label="Original total owed"
+                    value={`$${roundDollars(newPayment.originalTotal ?? newPayment.total ?? 0).toFixed(2)}`}
+                    onPress={() => jumpToStep("originalTotal")}
                   />
                   <ReviewRow
                     label="Interest rate"
@@ -552,13 +640,13 @@ export default function PaymentForm({
                   />
                 </>
               )}
-              {selectedPaymentType !== "ONE_TIME" && (
+              {schedule === "RECURRING" && (
                 <ReviewRow
                   label="Frequency"
                   value={intervalLabel(newPayment.interval)}
                   onPress={() => {
                     if (splitBillAcrossPayPeriods) jumpToStep("amount");
-                    else if (selectedPaymentType === "DEBT" || selectedPaymentType === "BILL") jumpToStep("interval");
+                    else jumpToStep("interval");
                   }}
                 />
               )}
@@ -579,7 +667,7 @@ export default function PaymentForm({
           </View>
         )}
 
-        {currentStep !== "type" && currentStep !== "review" && (
+        {currentStep !== "type" && currentStep !== "schedule" && currentStep !== "review" && (
           <View className="w-full max-w-md items-center gap-3 mt-8">
             <Btn color="gold" text="Next" w="w-full" onPress={goNext} disabled={!canProceed(currentStep)} />
             {currentStep === "interestRate" && (
@@ -592,6 +680,12 @@ export default function PaymentForm({
         {currentStep === "type" && (
           <View className="w-full max-w-md items-center gap-3 mt-8">
             <Btn color="red" text="Cancel" w="w-full" onPress={handleBack} />
+          </View>
+        )}
+
+        {currentStep === "schedule" && (
+          <View className="w-full max-w-md items-center gap-3 mt-8">
+            <Btn color="red" text="Back" w="w-full" onPress={goBack} />
           </View>
         )}
       </ScrollView>

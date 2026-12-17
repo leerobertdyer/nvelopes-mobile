@@ -1,7 +1,7 @@
-import { format, isBefore, startOfDay } from "date-fns";
+import { format, startOfDay } from "date-fns";
 import { useState, type ReactNode } from "react";
 import Entypo from "@expo/vector-icons/Entypo";
-import { Pressable, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 import { Payment } from "../../types";
 import { BIWEEKLY, MONTHLY, ONE_TIME, SPLIT, WEEKLY, YEARLY } from "../../constants";
 import { deriveIsPaid, getEffectivePaymentAmount, removeVirtualIdPortion } from "../../util/util";
@@ -14,6 +14,8 @@ import {
   supportsPayAhead,
 } from "../../util/paymentUtils";
 import PayAheadSheet from "./PayAheadSheet";
+import ConfirmOverlay from "../ConfirmOverlay";
+import Btn from "../Buttons/Btn";
 
 interface PaymentMapProps {
   handleUpdatePaid: (payment: Payment) => void;
@@ -97,12 +99,13 @@ export default function PaymentMap({
 }: PaymentMapProps) {
   const { payments, payPeriodInterval, payDate } = useDatabase();
   const [payAheadPayment, setPayAheadPayment] = useState<Payment | null>(null);
+  /** One-time BILL pending the "mark paid" confirmation (paying it removes it from this list). */
+  const [confirmPayOneTime, setConfirmPayOneTime] = useState<{ toggle: Payment; name: string } | null>(null);
 
-  const today = startOfDay(new Date());
   const monthlyBillsRaw = payments.filter(isMonthlyBucketPayment).sort(sortByDayOfMonth);
-  const oneTimeRaw = payments
-    .filter((p) => isOneTimePayment(p) && !isBefore(startOfDay(p.dueDate.toDate()), today))
-    .sort(sortByDueDate);
+  // All active one-time payments always show here (past-due, today, and future) - they don't
+  // disappear until the user pays them and confirms removal (see handleUpdatePaid upstream).
+  const oneTimeRaw = payments.filter((p) => isOneTimePayment(p) && !isPaidOffDebt(p)).sort(sortByDueDate);
   const yearlyBillsRaw = payments.filter((p) => p.interval === YEARLY && !isPaidOffDebt(p)).sort(sortYearly);
 
   const paidToggleContext =
@@ -182,6 +185,9 @@ export default function PaymentMap({
       listView === "ALL" && !isOneTime && storedPayment && paidToggleContext && supportsPayAhead(storedPayment);
     const showDirectPayToggle = listView === "CURRENT" || (listView === "ALL" && isOneTime);
     const amountForDisplay = storedDebt != null ? getEffectivePaymentAmount(storedDebt) : getEffectivePaymentAmount(p);
+    // One-time bills (not debts - those flow through the debt payoff/congrats modal instead)
+    // get a confirmation before marking paid, since doing so removes them from this list.
+    const isOneTimeBillPayToggle = showDirectPayToggle && isOneTime && p.type !== "DEBT" && !isPaid;
 
     return (
       <View key={p.id} className="w-full">
@@ -216,7 +222,13 @@ export default function PaymentMap({
           <PaymentRowActions
             name={p.name}
             isPaid={showDirectPayToggle || showMarkPaidDatesIcon ? isPaid : undefined}
-            onTogglePaid={showDirectPayToggle ? () => handleUpdatePaid(paymentForToggle) : undefined}
+            onTogglePaid={
+              showDirectPayToggle
+                ? isOneTimeBillPayToggle
+                  ? () => setConfirmPayOneTime({ toggle: paymentForToggle, name: p.name })
+                  : () => handleUpdatePaid(paymentForToggle)
+                : undefined
+            }
             onOpenPaidDates={showMarkPaidDatesIcon ? () => setPayAheadPayment(storedPayment!) : undefined}
             onEdit={() => handleEditBill(p)}
           />
@@ -267,6 +279,32 @@ export default function PaymentMap({
           onClose={() => setPayAheadPayment(null)}
           onTogglePaid={(virtual) => handleUpdatePaid(virtual)}
         />
+      )}
+
+      {confirmPayOneTime && (
+        <Modal transparent animationType="fade" onRequestClose={() => setConfirmPayOneTime(null)}>
+          <ConfirmOverlay borderClassName="border-my-black-dark">
+            <MyText className="text-my-black-dark text-center text-lg font-bold">
+              Mark &quot;{confirmPayOneTime.name}&quot; paid?
+            </MyText>
+            <MyText className="text-center text-my-black-light text-sm">
+              This records it in Transactions and removes it from your one-time payments.
+            </MyText>
+            <View className="gap-2 items-center justify-center w-full mt-1">
+              <Btn
+                color="gold"
+                w="w-full"
+                h="h-[3.25rem]"
+                text="Mark paid"
+                onPress={() => {
+                  handleUpdatePaid(confirmPayOneTime.toggle);
+                  setConfirmPayOneTime(null);
+                }}
+              />
+              <Btn color="red" w="w-full" h="h-[3.25rem]" text="Cancel" onPress={() => setConfirmPayOneTime(null)} />
+            </View>
+          </ConfirmOverlay>
+        </Modal>
       )}
     </View>
   );

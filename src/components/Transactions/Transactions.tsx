@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { format, startOfDay, subDays } from "date-fns";
+import { format, isToday, isYesterday, startOfDay, subDays } from "date-fns";
 import { NvelopesTransaction } from "../../types";
 import TinyTransaction from "./TinyTransaction";
 import Btn from "../Buttons/Btn";
 import Input from "../Input";
 import { MyText } from "../MyText";
 import { useDatabase } from "../../context/DatabaseContext/useDatabase";
-import { useAuth } from "../../context/AuthContext/useAuth";
 import { getTransactionActorLabel } from "../../util/util";
 
 interface ITransactions {
@@ -37,6 +36,13 @@ type CategoryFilter = "ALL" | "ENVELOPES" | "PAYMENTS" | "CASH" | "OTHER";
 type RangeFilter = "ALL" | "WEEK" | "MONTH";
 
 const PAYMENT_TYPES = new Set(["PAID", "EXTRA", "SNOWBALL", "PAID_OFF"]);
+
+/** Centered day heading above a group of same-day rows: "Today", "Yesterday", or "MMM d, yyyy". */
+function formatDateHeading(date: Date): string {
+  if (isToday(date)) return "Today";
+  if (isYesterday(date)) return "Yesterday";
+  return format(date, "MMM d, yyyy");
+}
 
 function FilterChip({
   label,
@@ -78,7 +84,6 @@ function scoreMatch(haystack: string, query: string): number {
 
 export default function Transactions({ transactions, onClose, embedded = false }: ITransactions) {
   const { envelopes, payments } = useDatabase();
-  const { user } = useAuth();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<CategoryFilter>("ALL");
   const [range, setRange] = useState<RangeFilter>("ALL");
@@ -131,17 +136,34 @@ export default function Transactions({ transactions, onClose, embedded = false }
           t.description ?? "",
           t.note ?? "",
           t.type,
-          getTransactionActorLabel(t, user),
+          getTransactionActorLabel(t),
           linkedName,
           t.amount !== undefined ? `$${t.amount.toFixed(2)} ${t.amount}` : "",
-          format(t.createdAt.toDate(), "MM/dd/yyyy MMM d yyyy"),
+          format(t.createdAt.toDate(), "MM/dd/yyyy MMM d yyyy h:mm a"),
         ].join(" "),
       );
       const score = scoreMatch(haystack, q);
       if (score >= 0) scored.push({ t, score });
     }
     return scored.sort((a, b) => b.score - a.score || b.t.createdAt.toMillis() - a.t.createdAt.toMillis()).map((s) => s.t);
-  }, [transactions, query, envelopes, payments, user, category, range, deletedIds]);
+  }, [transactions, query, envelopes, payments, category, range, deletedIds]);
+
+  // Group the visible page into same-day buckets with a centered date heading above each,
+  // instead of a per-row mini calendar badge (more rows fit, and a calendar per row read oddly).
+  const groupedRows = useMemo(() => {
+    const groups: { key: string; label: string; items: NvelopesTransaction[] }[] = [];
+    for (const t of sorted.slice(0, visibleCount)) {
+      const day = startOfDay(t.createdAt.toDate());
+      const key = format(day, "yyyy-MM-dd");
+      const lastGroup = groups[groups.length - 1];
+      if (lastGroup && lastGroup.key === key) {
+        lastGroup.items.push(t);
+      } else {
+        groups.push({ key, label: formatDateHeading(day), items: [t] });
+      }
+    }
+    return groups;
+  }, [sorted, visibleCount]);
 
   const filtering = query.trim().length > 0 || category !== "ALL" || range !== "ALL";
   const rows =
@@ -152,11 +174,16 @@ export default function Transactions({ transactions, onClose, embedded = false }
         </MyText>
       </View>
     ) : (
-      sorted
-        .slice(0, visibleCount)
-        .map((t) => (
-          <TinyTransaction t={t} key={t.id} onDeleted={handleDeleted} />
-        ))
+      groupedRows.map((group) => (
+        <View key={group.key}>
+          <View className="items-center py-1 bg-my-white-dark/50 border-b border-my-black-dark/10">
+            <MyText className="text-[10px] font-bold uppercase tracking-wide text-my-black-light">{group.label}</MyText>
+          </View>
+          {group.items.map((t) => (
+            <TinyTransaction t={t} key={t.id} onDeleted={handleDeleted} />
+          ))}
+        </View>
+      ))
     );
 
   const showMore = sorted.length > visibleCount && (

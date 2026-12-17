@@ -13,6 +13,8 @@ import {
 } from "../firebase/editData";
 import { createTransactionId } from "../util/util";
 import { roundDollars } from "../util/bankStyleMoney";
+import { reportError } from "../util/errorLogger";
+import { maybeRequestReviewForMilestone } from "../util/reviewPrompt";
 
 export function useEnvelopeActions() {
   const { user } = useAuth();
@@ -29,9 +31,11 @@ export function useEnvelopeActions() {
         {
           id: n.id,
           name: n.name,
-          total: n.total,
-          spent: n.spent || 0,
+          total: roundDollars(n.total),
+          spent: roundDollars(n.spent || 0),
           order: n.order || 0,
+          hidden: n.hidden ?? false,
+          vaulted: n.vaulted ?? false,
         },
       ];
       setEnvelopes(newEnvelopes);
@@ -41,8 +45,8 @@ export function useEnvelopeActions() {
           type: "NEW",
           createdAt: firestore.Timestamp.now(),
           nvelopeOrPaymentId: n.id,
-          amount: n.total,
-          description: `Added new nvelope ${n.name} with $${n.total}`,
+          amount: roundDollars(n.total),
+          description: `Added new nvelope ${n.name} with $${roundDollars(n.total).toFixed(2)}`,
           createdBy: user.email ?? user.uid,
         },
         budgetId: activeBudgetId,
@@ -52,7 +56,7 @@ export function useEnvelopeActions() {
       Toast.show({ type: "success", text1: "Nvelope created" });
       return true;
     } catch (error) {
-      console.error("Error adding envelope:", error);
+      reportError(error, { area: "envelopes", action: "saveNewEnvelope" });
       setEnvelopes(envelopes);
       Toast.show({ type: "error", text1: "Failed to create nvelope" });
       return false;
@@ -71,8 +75,10 @@ export function useEnvelopeActions() {
       return false;
     }
 
-    const newEnvelopes = envelopes.map((n) => (n.id === envelope.id ? { ...n, spent: n.spent + amountToSpend } : n));
-    const spendDesc = `Spent $${amountToSpend} from ${envelope.name}`;
+    const newEnvelopes = envelopes.map((n) =>
+      n.id === envelope.id ? { ...n, spent: roundDollars(n.spent + amountToSpend) } : n,
+    );
+    const spendDesc = `Spent $${amountToSpend.toFixed(2)} from ${envelope.name}`;
     const trimmedNote = note?.trim();
     setEnvelopes(newEnvelopes);
     setLoadingText(`Spending from ${envelope.name}...`);
@@ -84,15 +90,17 @@ export function useEnvelopeActions() {
           description: spendDesc,
           ...(trimmedNote ? { note: trimmedNote } : {}),
           nvelopeOrPaymentId: envelope.id,
-          amount: amountToSpend,
+          amount: roundDollars(amountToSpend),
           createdAt: firestore.Timestamp.now(),
           createdBy: user.email ?? user.uid,
         },
         budgetId: activeBudgetId,
         func: () => editEnvelopes(newEnvelopes, activeBudgetId),
       });
+      void maybeRequestReviewForMilestone();
       return true;
     } catch (error) {
+      reportError(error, { area: "envelopes", action: "spendFromEnvelope" });
       Toast.show({
         type: "error",
         text1: "Failed to save spend, please try again",
@@ -109,15 +117,15 @@ export function useEnvelopeActions() {
     if (!n || amountToAdd <= 0 || !user || !activeBudgetId) return false;
     setLoadingText("Filling Nvelope...");
     try {
-      const newEnvelopes = envelopes.map((e) => (e.id === n.id ? { ...n, total: n.total + amountToAdd } : e));
+      const newEnvelopes = envelopes.map((e) => (e.id === n.id ? { ...n, total: roundDollars(n.total + amountToAdd) } : e));
       await updateBudgetStateAndDBB(amountToAdd * -1, activeBudgetId, totalSpendingBudget, setTotalSpendingBudget);
       await editDatabaseWithTransaction({
         t: {
           id: createTransactionId(user),
           type: "FILL",
-          description: `Added $${amountToAdd} to ${n.name}`,
+          description: `Added $${amountToAdd.toFixed(2)} to ${n.name}`,
           nvelopeOrPaymentId: n.id,
-          amount: amountToAdd,
+          amount: roundDollars(amountToAdd),
           createdAt: firestore.Timestamp.now(),
           createdBy: user.email ?? user.uid,
         },
@@ -125,10 +133,10 @@ export function useEnvelopeActions() {
         func: () => editEnvelopes(newEnvelopes, activeBudgetId),
       });
       setEnvelopes(newEnvelopes);
-      Toast.show({ type: "success", text1: `${amountToAdd} added to ${n.name}` });
+      Toast.show({ type: "success", text1: `$${amountToAdd.toFixed(2)} added to ${n.name}` });
       return true;
     } catch (error) {
-      console.error("Error filling envelope:", error);
+      reportError(error, { area: "envelopes", action: "addCashToEnvelope" });
       Toast.show({ type: "error", text1: "Failed to add cash to nvelope" });
       return false;
     } finally {
@@ -141,17 +149,19 @@ export function useEnvelopeActions() {
     const originalEnvelope = envelopes.find((e) => e.id === n.id);
     if (!originalEnvelope) return false;
     setLoadingText(isSpending ? `Spending from ${n.name}...` : "Editing Nvelope...");
-    const newEnvelopes = envelopes.map((e) => (e.id === n.id ? n : e));
+    const roundedEnvelope = { ...n, total: roundDollars(n.total), spent: roundDollars(n.spent) };
+    const newEnvelopes = envelopes.map((e) => (e.id === n.id ? roundedEnvelope : e));
     setEnvelopes(newEnvelopes);
     try {
       await editDatabaseWithTransaction({
         t: {
           id: createTransactionId(user),
           type: isSpending ? "SPEND" : "EDIT",
-          description: isSpending && amount !== undefined ? `Spent $${amount} from ${n.name}` : `Manually edited ${n.name}.`,
+          description:
+            isSpending && amount !== undefined ? `Spent $${amount.toFixed(2)} from ${n.name}` : `Manually edited ${n.name}.`,
           ...(isSpending && spendDesc?.trim() ? { note: spendDesc.trim() } : {}),
           nvelopeOrPaymentId: n.id,
-          ...(amount !== undefined && { amount }),
+          ...(amount !== undefined && { amount: roundDollars(amount) }),
           createdAt: firestore.Timestamp.now(),
           createdBy: user.email ?? user.uid,
         },
@@ -160,7 +170,7 @@ export function useEnvelopeActions() {
       });
       return true;
     } catch (error) {
-      console.error("Error editing envelope:", error);
+      reportError(error, { area: "envelopes", action: "editEnvelope" });
       setEnvelopes(envelopes);
       Toast.show({ type: "error", text1: "Failed to update nvelope" });
       return false;
@@ -189,7 +199,7 @@ export function useEnvelopeActions() {
       Toast.show({ type: "success", text1: "Nvelope deleted" });
       return true;
     } catch (error) {
-      console.error("Error deleting envelope:", error);
+      reportError(error, { area: "envelopes", action: "deleteEnvelope" });
       setEnvelopes(envelopes);
       Toast.show({ type: "error", text1: "Failed to delete nvelope" });
       return false;
@@ -204,16 +214,16 @@ export function useEnvelopeActions() {
     if (amountToTake <= 0) return false;
     setLoadingText("Taking...");
     try {
-      const updatedTotal = amount === undefined ? envelope.spent : envelope.total - amountToTake;
+      const updatedTotal = roundDollars(amount === undefined ? envelope.spent : envelope.total - amountToTake);
       const newEnvelopes = envelopes.map((e) => (e.id === envelope.id ? { ...e, total: updatedTotal } : e));
       const remainingBalancePlusTotal = roundDollars(totalSpendingBudget + amountToTake);
       await editDatabaseWithTransaction({
         t: {
           id: createTransactionId(user),
           type: "TAKE",
-          description: `Put $${amountToTake} from ${envelope.name} back into available funds`,
+          description: `Put $${amountToTake.toFixed(2)} from ${envelope.name} back into available funds`,
           nvelopeOrPaymentId: envelope.id,
-          amount: amountToTake,
+          amount: roundDollars(amountToTake),
           createdAt: firestore.Timestamp.now(),
           createdBy: user.email ?? user.uid,
         },
@@ -225,7 +235,7 @@ export function useEnvelopeActions() {
       setTotalSpendingBudget(remainingBalancePlusTotal);
       return true;
     } catch (error) {
-      console.error("Error taking from envelope:", error);
+      reportError(error, { area: "envelopes", action: "takeFromEnvelope" });
       Toast.show({ type: "error", text1: "Failed to take from nvelope" });
       return false;
     } finally {
@@ -235,13 +245,15 @@ export function useEnvelopeActions() {
 
   async function resetAllEnvelopeAmounts(): Promise<boolean> {
     if (!user || !activeBudgetId) return false;
-    const hasAmounts = envelopes.some((e) => e.total !== 0 || e.spent !== 0);
+    // Hidden/vaulted nvelopes sit out of bulk actions - matches them being excluded from the
+    // everyday total shown alongside this action, and keeps a vault from being swept silently.
+    const hasAmounts = envelopes.some((e) => !e.hidden && !e.vaulted && (e.total !== 0 || e.spent !== 0));
     if (!hasAmounts) {
       Toast.show({ type: "info", text1: "Nvelopes are already empty" });
       return false;
     }
     setLoadingText("Resetting nvelopes...");
-    const newEnvelopes = envelopes.map((e) => ({ ...e, total: 0, spent: 0 }));
+    const newEnvelopes = envelopes.map((e) => (!e.hidden && !e.vaulted ? { ...e, total: 0, spent: 0 } : e));
     setEnvelopes(newEnvelopes);
     try {
       await editDatabaseWithTransaction({
@@ -258,7 +270,7 @@ export function useEnvelopeActions() {
       Toast.show({ type: "success", text1: "Nvelopes reset" });
       return true;
     } catch (error) {
-      console.error("Error resetting nvelopes:", error);
+      reportError(error, { area: "envelopes", action: "resetAllEnvelopeAmounts" });
       setEnvelopes(envelopes);
       Toast.show({ type: "error", text1: "Failed to reset nvelopes" });
       return false;
@@ -269,15 +281,17 @@ export function useEnvelopeActions() {
 
   async function takeAllUnspentFromEnvelopes(): Promise<boolean> {
     if (!user || !activeBudgetId) return false;
+    // Hidden/vaulted nvelopes sit out of bulk actions - matches them being excluded from the
+    // everyday total shown alongside this action, and keeps a vault from being swept silently.
     const totalUnspent = roundDollars(
-      envelopes.reduce((acc, e) => acc + Math.max(0, e.total - e.spent), 0),
+      envelopes.reduce((acc, e) => (!e.hidden && !e.vaulted ? acc + Math.max(0, e.total - e.spent) : acc), 0),
     );
     if (totalUnspent <= 0) {
       Toast.show({ type: "info", text1: "No unspent funds in nvelopes" });
       return false;
     }
     setLoadingText("Taking from nvelopes...");
-    const newEnvelopes = envelopes.map((e) => ({ ...e, total: e.spent }));
+    const newEnvelopes = envelopes.map((e) => (!e.hidden && !e.vaulted ? { ...e, total: e.spent } : e));
     const newBudget = roundDollars(totalSpendingBudget + totalUnspent);
     setEnvelopes(newEnvelopes);
     setTotalSpendingBudget(newBudget);
@@ -300,7 +314,7 @@ export function useEnvelopeActions() {
       Toast.show({ type: "success", text1: "Unspent funds moved to budget" });
       return true;
     } catch (error) {
-      console.error("Error taking from all nvelopes:", error);
+      reportError(error, { area: "envelopes", action: "takeAllUnspentFromEnvelopes" });
       setEnvelopes(envelopes);
       setTotalSpendingBudget(totalSpendingBudget);
       Toast.show({ type: "error", text1: "Failed to take from nvelopes" });
@@ -337,7 +351,7 @@ export function useEnvelopeActions() {
       Toast.show({ type: "success", text1: `${envelope.name} cleared` });
       return true;
     } catch (error) {
-      console.error("Error clearing envelope:", error);
+      reportError(error, { area: "envelopes", action: "clearEnvelope" });
       setEnvelopes(envelopes);
       Toast.show({ type: "error", text1: "Failed to clear nvelope" });
       return false;
@@ -351,18 +365,18 @@ export function useEnvelopeActions() {
     setLoadingText("Moving funds...");
     try {
       const newEnvelopes = envelopes.map((e) => {
-        if (e.id === targetEnvelope.id) return { ...e, total: e.total + amount };
-        if (e.id === sourceEnvelope.id) return { ...e, total: e.total - amount };
+        if (e.id === targetEnvelope.id) return { ...e, total: roundDollars(e.total + amount) };
+        if (e.id === sourceEnvelope.id) return { ...e, total: roundDollars(e.total - amount) };
         return e;
       });
       await editDatabaseWithTransaction({
         t: {
           id: createTransactionId(user),
           type: "GIVE",
-          description: `Moved $${amount} from "${sourceEnvelope.name}" to "${targetEnvelope.name}"`,
+          description: `Moved $${amount.toFixed(2)} from "${sourceEnvelope.name}" to "${targetEnvelope.name}"`,
           nvelopeOrPaymentId: sourceEnvelope.id,
           secondaryNvelopeOrPaymentId: targetEnvelope.id,
-          amount,
+          amount: roundDollars(amount),
           createdAt: firestore.Timestamp.now(),
           createdBy: user.email ?? user.uid,
         },
@@ -372,7 +386,7 @@ export function useEnvelopeActions() {
       setEnvelopes(newEnvelopes);
       return true;
     } catch (error) {
-      console.error("Error moving funds between envelopes:", error);
+      reportError(error, { area: "envelopes", action: "takeAndGive" });
       Toast.show({ type: "error", text1: "Failed to move funds" });
       return false;
     } finally {

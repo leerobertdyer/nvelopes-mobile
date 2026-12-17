@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext/useAuth";
 import { useBudget } from "../../context/BudgetContext/useBudget";
 import { removeMemberFromBudget } from "../../firebase/budgets";
 import ConfirmOverlay from "../../components/ConfirmOverlay";
+import { reportError } from "../../util/errorLogger";
 
 interface IMemberToRemove {
   isLeavingBudget: boolean;
@@ -33,7 +34,8 @@ export default function MemberToRemove({
       } else {
         Toast.show({ type: "error", text1: "Failed to remove member" });
       }
-    } catch {
+    } catch (e) {
+      reportError(e, { area: "budgets", action: "removeMember" });
       Toast.show({ type: "error", text1: "Failed to remove member" });
     }
   }

@@ -3,11 +3,10 @@ import { useAuth } from "../AuthContext/useAuth";
 import { BudgetContext } from "./BudgetContext";
 import { createFirstBudget } from "../../firebase/budgets";
 import { editIsNewUser } from "../../firebase/editData";
-import auth from "@react-native-firebase/auth";
 import firestore from "@react-native-firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BudgetMeta } from "../../types";
-import { isFirestorePermissionDenied } from "../../firebase/firestoreErrors";
+import { reportError } from "../../util/errorLogger";
 
 const ACTIVE_BUDGET_KEY = "nvelope_activeBudgetId";
 
@@ -66,16 +65,12 @@ export default function BudgetProvider({ children }: { children: React.ReactNode
       }
       return budgets;
     } catch (e) {
-      const isPermissionDenied = isFirestorePermissionDenied(e);
-      const signedOut = !auth().currentUser;
-
       setBudgets([]);
       setActiveBudgetIdState(null);
       await AsyncStorage.removeItem(ACTIVE_BUDGET_KEY);
 
-      if (!isPermissionDenied || !signedOut) {
-        console.error("BudgetProvider: failed to load budgets", e);
-      }
+      // reportError already skips the expected permission-denied-while-signed-out race.
+      reportError(e, { area: "budgets", action: "loadBudgets" });
       return [];
     } finally {
       setIsLoadingBudgets(false);

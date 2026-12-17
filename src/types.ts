@@ -7,6 +7,10 @@ export interface Nvelope {
   total: number;
   spent: number;
   order?: number;
+  /** Tucked away out of the main grid/totals/pickers; still fundable and viewable via the Hidden & Vaulted section. */
+  hidden?: boolean;
+  /** A protected envelope (e.g. Emergency Fund) - outbound actions require an extra confirmation. */
+  vaulted?: boolean;
 }
 export type ViewContent = "NVELOPES" | "BILLS" | "ACCOUNT" | "BUDGET" | "DEBT" | "SETTINGS" | "TRANSACTIONS";
 

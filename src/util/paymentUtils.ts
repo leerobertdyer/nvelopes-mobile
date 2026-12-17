@@ -21,6 +21,7 @@ import {
   getPaymentOccurrencesInRange,
   removeVirtualIdPortion,
 } from "./util";
+import { roundDollars } from "./bankStyleMoney";
 
 /** Adds or removes one occurrence in paidDates; does not clear on new pay periods. */
 export function togglePaidDates(payment: Payment, occurrenceDate: Date): Payment {
@@ -47,15 +48,15 @@ export function applyAmountToTotal(payment: Payment, amount: number, occurrenceK
     delete paidAmounts[occurrenceKey];
     return {
       ...payment,
-      total: Math.max(0, (payment.total ?? 0) + amountToAddBack),
+      total: roundDollars(Math.max(0, (payment.total ?? 0) + amountToAddBack)),
       paidAmounts,
     };
   }
-  const amountToApply = Math.min(amount, payment.total ?? 0);
+  const amountToApply = roundDollars(Math.min(amount, payment.total ?? 0));
   paidAmounts[occurrenceKey] = amountToApply;
   return {
     ...payment,
-    total: Math.max(0, (payment.total ?? 0) - amountToApply),
+    total: roundDollars(Math.max(0, (payment.total ?? 0) - amountToApply)),
     paidAmounts,
   };
 }
