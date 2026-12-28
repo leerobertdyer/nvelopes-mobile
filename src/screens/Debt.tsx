@@ -35,6 +35,7 @@ import {
   getRemainingDebtsForSnowball,
   paymentsTotal,
   removeVirtualIdPortion,
+  resolveEffectiveSnowballTargetId,
   shouldPromptSnowballSplit,
   type SurplusDisposition,
 } from "../util/util";
@@ -174,12 +175,12 @@ export default function Debt() {
     updateAllPayOffDatesIfNeeded();
   }, [updateAllPayOffDatesIfNeeded]);
 
-  const debtsByLowestOwed = useMemo(() => activeDebts.filter((d) => (d.total ?? 0) > 0 && debtHasAllValues(d)), [activeDebts]);
+  // Selectable in the "Change target" picker: any active debt with a balance, same scope as
+  // resolveEffectiveSnowballTargetId - NOT limited to debts with APR/payoff info filled in, so this
+  // screen's "Target" never disagrees with which debt Bills actually applies the snowball to.
+  const debtsByLowestOwed = useMemo(() => activeDebts.filter((d) => (d.total ?? 0) > 0), [activeDebts]);
 
-  const effectiveSnowballTargetId =
-    snowballTargetPaymentId && debtsByLowestOwed.some((d) => d.id === snowballTargetPaymentId)
-      ? snowballTargetPaymentId
-      : (debtsByLowestOwed[0]?.id ?? null);
+  const effectiveSnowballTargetId = resolveEffectiveSnowballTargetId(payments, snowballTargetPaymentId);
 
   function handleSnowballSaved({ previousAmount, nextAmount, splitTouched }: EditSnowballSaveResult) {
     if (!splitTouched && shouldPromptSnowballSplit({ payPeriodInterval, snowballSplit, previousAmount, nextAmount })) {
