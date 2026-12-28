@@ -223,7 +223,7 @@ export default function PaymentMap({
     const isOneTime = isOneTimePayment(p);
     const isSplitPayment = p.id.includes("-SPLIT-") || (p.type === "BILL" && p.recurring === true);
     const typeColor = isSnowballRow
-      ? "bg-my-blue-light text-my-white-light"
+      ? "bg-my-blue-dark text-my-white-light"
       : isOneTime
         ? "bg-my-black-light text-my-white-light"
         : p.type === "BILL"
