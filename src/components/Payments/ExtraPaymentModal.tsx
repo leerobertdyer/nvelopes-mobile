@@ -53,6 +53,7 @@ export default function ExtraPaymentModal({ payment, onClose, onPaymentUpdated }
   }
 
   async function handlePayExtra() {
+    if (!payment) return;
     const currentTotal = payment.total ?? 0;
     if (extraPaymentAmount <= 0) {
       setExtraPaymentError("Enter a positive amount");
@@ -68,6 +69,7 @@ export default function ExtraPaymentModal({ payment, onClose, onPaymentUpdated }
   }
 
   async function handlePayAll() {
+    if (!payment) return;
     const currentTotal = payment.total ?? 0;
     await applyExtraToDebt(currentTotal);
     resetAndClose();

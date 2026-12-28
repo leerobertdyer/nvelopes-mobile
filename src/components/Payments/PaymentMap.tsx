@@ -41,6 +41,8 @@ type SectionItem = {
   /** Pre-computed overrides for synthetic/combined-mode snowball rows, bypassing the normal stored-payment lookup. */
   subtitleOverride?: string;
   amountOverride?: number;
+  /** True for the snowball's own row (split mode) or the debt it's folded into (combined mode) - drives the ❄️/SNOW badge. */
+  isSnowballRow?: boolean;
 };
 
 function isPaidOffDebt(p: Payment) {
@@ -167,6 +169,9 @@ export default function PaymentMap({
       payment,
       listView: "CURRENT" as const,
       subtitleOverride: isSnowballPayment(payment) && snowballTargetName ? `Towards "${snowballTargetName}"` : undefined,
+      isSnowballRow:
+        isSnowballPayment(payment) ||
+        (snowballMonthlyExtra > 0 && removeVirtualIdPortion(payment) === effectiveSnowballTargetId),
     }));
 
   const monthlyItems: SectionItem[] = monthlyBillsRaw.map((payment) => {
@@ -176,6 +181,7 @@ export default function PaymentMap({
         listView: "ALL" as const,
         amountOverride: getEffectiveDebtAmountWithSnowball(payment, snowballConfig, payPeriodInterval, effectiveSnowballTargetId),
         subtitleOverride: `$${payment.amount.toFixed(2)} min + $${snowballMonthlyExtra.toFixed(2)} snowball`,
+        isSnowballRow: true,
       };
     }
     return { payment, listView: "ALL" as const };
@@ -186,6 +192,7 @@ export default function PaymentMap({
       payment: buildVirtualSnowballPayment(snowballConfig, payDate),
       listView: "ALL" as const,
       subtitleOverride: snowballTargetName ? `Towards "${snowballTargetName}"` : undefined,
+      isSnowballRow: true,
     });
   }
   const monthlyTotal =
@@ -205,22 +212,27 @@ export default function PaymentMap({
     listView,
     subtitleOverride,
     amountOverride,
+    isSnowballRow,
   }: {
     p: Payment;
     listView: "CURRENT" | "ALL";
     subtitleOverride?: string;
     amountOverride?: number;
+    isSnowballRow?: boolean;
   }) {
     const isOneTime = isOneTimePayment(p);
     const isSplitPayment = p.id.includes("-SPLIT-") || (p.type === "BILL" && p.recurring === true);
-    const typeColor = isOneTime
-      ? "bg-my-black-light text-my-white-light"
-      : p.type === "BILL"
-        ? "bg-my-red-dark text-my-white-light"
-        : p.type === "DEBT"
-          ? "bg-my-blue-dark text-my-white-light"
-          : "bg-my-green-dark text-my-white-light";
-    const typeBadge = isOneTime ? "1X" : isSplitPayment ? "SPLIT" : p.type?.toUpperCase();
+    const typeColor = isSnowballRow
+      ? "bg-my-blue-light text-my-white-light"
+      : isOneTime
+        ? "bg-my-black-light text-my-white-light"
+        : p.type === "BILL"
+          ? "bg-my-red-dark text-my-white-light"
+          : p.type === "DEBT"
+            ? "bg-my-blue-dark text-my-white-light"
+            : "bg-my-green-dark text-my-white-light";
+    const typeBadge = isSnowballRow ? "SNOW" : isOneTime ? "1X" : isSplitPayment ? "SPLIT" : p.type?.toUpperCase();
+    const displayName = isSnowballRow && !p.name.includes("❄️") ? `❄️ ${p.name}` : p.name;
     const storedPayment =
       listView === "ALL" || p.type === "DEBT"
         ? payments.find((pay) => pay.id === removeVirtualIdPortion(p))
@@ -294,7 +306,7 @@ export default function PaymentMap({
 
           <View className="flex-1 min-w-0 px-3">
             <MyText numberOfLines={1} className="text-sm font-semibold text-my-black-dark">
-              {p.name}
+              {displayName}
             </MyText>
             <MyText className="text-xs font-bold mt-0.5 text-my-green-dark">${amountForDisplay.toFixed(2)}</MyText>
             {storedDebt?.total != null && (
@@ -335,13 +347,14 @@ export default function PaymentMap({
         </View>
       );
     }
-    return items.map(({ payment, listView, subtitleOverride, amountOverride }) => (
+    return items.map(({ payment, listView, subtitleOverride, amountOverride, isSnowballRow }) => (
       <RenderPayment
         key={`${listView}-${payment.id}`}
         p={payment}
         listView={listView}
         subtitleOverride={subtitleOverride}
         amountOverride={amountOverride}
+        isSnowballRow={isSnowballRow}
       />
     ));
   }

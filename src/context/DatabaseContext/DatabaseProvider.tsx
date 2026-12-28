@@ -151,7 +151,7 @@ export default function DatabaseProvider({
               resolvedSnowball = roundDollars(legacy.amount ?? 0);
               resolvedSnowballSplit = legacy.interval === SPLIT;
               resolvedSnowballPaidDates = legacy.paidDates ?? [];
-              snapshotPayments = snapshotPayments.filter((_, i) => i !== legacyIndex);
+              snapshotPayments = snapshotPayments.filter((_: Payment, i: number) => i !== legacyIndex);
             }
             if (hasMigratedSnowballRef.current !== activeBudgetId) {
               hasMigratedSnowballRef.current = activeBudgetId;
