@@ -39,7 +39,17 @@ export default function BudgetDetails({
 }: IBudgetDetails) {
   const { user } = useAuth();
   const { activeBudgetId, budgets, refetchBudgets } = useBudget();
-  const { setPayments, setEnvelopes, setTotalSpendingBudget, payDate, payPeriodInterval } = useDatabase();
+  const {
+    setPayments,
+    setEnvelopes,
+    setTotalSpendingBudget,
+    setSnowball,
+    setSnowballSplit,
+    setSnowballPaidDates,
+    setSnowballTargetPaymentId,
+    payDate,
+    payPeriodInterval,
+  } = useDatabase();
 
   // Budget Sharing
   const [sharing, setSharing] = useState(false);
@@ -102,6 +112,10 @@ export default function BudgetDetails({
       setPayments(result.payments ?? []);
       setEnvelopes(result.nvelopes ?? []);
       setTotalSpendingBudget(Number(result.totalSpendingBudget));
+      setSnowball(Number(result.snowball ?? 0));
+      setSnowballSplit(Boolean(result.snowballSplit ?? false));
+      setSnowballPaidDates(result.snowballPaidDates ?? []);
+      setSnowballTargetPaymentId(result.snowballTargetPaymentId ?? null);
       handleCloseBackup();
       // After restore, update localStorage backup state (now available for undo)
       const lsBackup = await getAsyncStorageBackup();

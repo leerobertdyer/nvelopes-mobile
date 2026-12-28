@@ -123,6 +123,15 @@ export interface UserBudgetRef {
   budgetId: string;
 }
 
+export interface SnowballConfig {
+  amount: number;
+  targetPaymentId: string | null;
+  /** True = shown as its own row(s) split across pay periods; false = folded into the target debt's payment. */
+  split: boolean;
+  /** Occurrence dates (start-of-day) marked paid for the split snowball row. Unused in combined mode. */
+  paidDates: Timestamp[];
+}
+
 // Single doc under budgets/{budgetId}/data/main - same shape as old user doc
 export type BudgetDataDoc = {
   nvelopes: Nvelope[];
@@ -130,7 +139,10 @@ export type BudgetDataDoc = {
   payDate: Timestamp | null;
   payPeriodInterval: Interval;
   totalSpendingBudget: number;
+  snowball: number;
   snowballTargetPaymentId: string | null;
+  snowballSplit: boolean;
+  snowballPaidDates: Timestamp[];
   isNewUser: boolean;
   backups: Backup | null;
   transactions: NvelopesTransaction[];

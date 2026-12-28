@@ -19,7 +19,15 @@ export default function UndoRestoreLastBackup({
 }) {
   const { user } = useAuth();
   const { activeBudgetId } = useBudget();
-  const { setPayments, setEnvelopes, setTotalSpendingBudget } = useDatabase();
+  const {
+    setPayments,
+    setEnvelopes,
+    setTotalSpendingBudget,
+    setSnowball,
+    setSnowballSplit,
+    setSnowballPaidDates,
+    setSnowballTargetPaymentId,
+  } = useDatabase();
 
   async function handleUndoRestore() {
     if (!user || !asyncStorageBackup || !activeBudgetId) return;
@@ -28,6 +36,10 @@ export default function UndoRestoreLastBackup({
       setPayments(restored.payments);
       setEnvelopes(restored.envelopes);
       setTotalSpendingBudget(restored.totalSpendingBudget);
+      setSnowball(restored.snowball);
+      setSnowballSplit(restored.snowballSplit);
+      setSnowballPaidDates(restored.snowballPaidDates);
+      setSnowballTargetPaymentId(restored.snowballTargetPaymentId);
       setAsyncStorageBackup(null);
       setShowUndoConfirm(false);
       Toast.show({ type: "success", text1: "Restore undone successfully" });

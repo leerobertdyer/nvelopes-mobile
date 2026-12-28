@@ -2,8 +2,16 @@ import { format, startOfDay } from "date-fns";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import type { Interval, Payment } from "../../types";
-import { deriveIsPaid, getEffectivePaymentAmount, removeVirtualIdPortion } from "../../util/util";
+import {
+  deriveIsPaid,
+  getEffectivePaymentAmount,
+  getSnowballExtraForDebtOccurrence,
+  isSnowballEffectivelySplit,
+  removeVirtualIdPortion,
+  resolveEffectiveSnowballTargetId,
+} from "../../util/util";
 import { getUpcomingOccurrencesForPayment } from "../../util/paymentUtils";
+import { useDatabase } from "../../context/DatabaseContext/useDatabase";
 import { MyText } from "../MyText";
 import Btn from "../Buttons/Btn";
 
@@ -28,10 +36,21 @@ export default function PayAheadSheet({
   onClose,
   onTogglePaid,
 }: PayAheadSheetProps) {
+  const { snowball, snowballTargetPaymentId, snowballSplit, snowballPaidDates } = useDatabase();
   if (!payment) return null;
 
   const stored = storedPayments.find((p) => p.id === removeVirtualIdPortion(payment)) ?? payment;
-  const occurrences = getUpcomingOccurrencesForPayment(stored, payPeriodInterval, payDate);
+
+  // Combined-mode snowball extra applies to every future occurrence of the target debt too,
+  // not just the current period - split mode doesn't touch pay-ahead at all (see supportsPayAhead).
+  const snowballConfig = { amount: snowball, targetPaymentId: snowballTargetPaymentId, split: snowballSplit, paidDates: snowballPaidDates };
+  const effectiveTargetId = resolveEffectiveSnowballTargetId(storedPayments, snowballTargetPaymentId);
+  const splitActive = isSnowballEffectivelySplit(snowballConfig, payPeriodInterval, effectiveTargetId);
+  const extraPerOccurrence =
+    stored.type === "DEBT" && !splitActive
+      ? getSnowballExtraForDebtOccurrence(stored, snowballConfig, payPeriodInterval, effectiveTargetId)
+      : 0;
+  const occurrences = getUpcomingOccurrencesForPayment(stored, payPeriodInterval, payDate, undefined, extraPerOccurrence);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -54,10 +73,8 @@ export default function PayAheadSheet({
               occurrences.map((occurrence) => {
                 const due = startOfDay(occurrence.dueDate.toDate());
                 const isPaid = deriveIsPaid(stored, due);
-                const amount =
-                  stored.type === "DEBT"
-                    ? getEffectivePaymentAmount({ ...stored, total: stored.total })
-                    : getEffectivePaymentAmount(occurrence);
+                // occurrence.amount already includes any combined-mode snowball extra (see extraPerOccurrence above).
+                const amount = getEffectivePaymentAmount(occurrence);
                 return (
                   <Pressable
                     key={occurrence.id}

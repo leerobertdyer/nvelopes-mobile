@@ -1,10 +1,10 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { ViewContent, type Payment } from "../types";
+import { ViewContent, type Payment, type SnowballConfig } from "../types";
 import {
   addTransaction,
   editDatabaseWithTransaction,
   editPayments,
-  editSnowballTargetPaymentId,
+  editSnowballConfig,
   editTotalSpendingBudget,
   updateBudgetStateAndDBB,
 } from "../firebase/editData";
@@ -13,11 +13,14 @@ import {
   applyPayoffSurplusToTarget,
   createTransactionId,
   deriveIsPaid,
+  getPayPeriodsInMonth,
   getRemainingDebtsForSnowball,
   getVirtualPaymentsForCurrentPeriod,
   pruneCompletedOneTimePayments,
   removeVirtualIdPortion,
-  rollSnowballOnPayoff,
+  resolveEffectiveSnowballTargetId,
+  shouldPromptSnowballSplit,
+  toggleDateInList,
   type SurplusDisposition,
 } from "../util/util";
 import { roundDollars } from "../util/bankStyleMoney";
@@ -31,13 +34,15 @@ import { InteractionManager, Pressable, ScrollView, View } from "react-native";
 import ConfirmOverlay from "./ConfirmOverlay";
 import CongratsPaidOffModal from "./Payments/CongratsPaidOffModal";
 import ExtraPaymentModal from "./Payments/ExtraPaymentModal";
+import EditSnowballModal, { type EditSnowballSaveResult } from "./Payments/EditSnowballModal";
+import SplitSnowballPromptModal from "./Payments/SplitSnowballPromptModal";
 import PaymentForm from "./Forms/PaymentForm";
 import PaymentMap from "./Payments/PaymentMap";
 import { MyText } from "./MyText";
 import Btn from "./Buttons/Btn";
 import Header from "./Nav/Header";
 import Toast from "react-native-toast-message";
-import { applyAmountToTotal, computeUpdatedPayment, togglePaidDates } from "../util/paymentUtils";
+import { applyAmountToTotal, computeUpdatedPayment, getSnowballName, isSnowballPayment } from "../util/paymentUtils";
 import { ONE_TIME, SNOWBALL_PAYMENT_ID } from "../constants";
 import NvelopesContainer from "./Nvelopes/NvelopesContainer";
 import { DraxProvider } from "react-native-drax";
@@ -65,6 +70,12 @@ export default function MainView() {
     payPeriodInterval,
     snowballTargetPaymentId,
     setSnowballTargetPaymentId,
+    snowball,
+    setSnowball,
+    snowballSplit,
+    setSnowballSplit,
+    snowballPaidDates,
+    setSnowballPaidDates,
     payments,
     setPayments,
     isNewUser,
@@ -72,9 +83,16 @@ export default function MainView() {
   } = useDatabase();
   const { transactions, isLoadingTransactions } = useTransactions();
 
+  const snowballConfig: SnowballConfig = useMemo(
+    () => ({ amount: snowball, targetPaymentId: snowballTargetPaymentId, split: snowballSplit, paidDates: snowballPaidDates }),
+    [snowball, snowballTargetPaymentId, snowballSplit, snowballPaidDates],
+  );
+
   const [paymentToEdit, setPaymentToEdit] = useState<Payment | null>(null);
   const [showPaymentInputs, setShowPaymentInputs] = useState(false);
   const [showDeletePayment, setShowDeletePayment] = useState(false);
+  const [showEditSnowball, setShowEditSnowball] = useState(false);
+  const [splitPromptState, setSplitPromptState] = useState<{ previousAmount: number; nextAmount: number } | null>(null);
   const [extraPaymentTarget, setExtraPaymentTarget] = useState<Payment | null>(null);
   const hadDebtBalanceBeforeExtraRef = useRef(false);
 
@@ -146,17 +164,28 @@ export default function MainView() {
     void editPayments(pruned, activeBudgetId);
   }, [activeBudgetId, payDate, payPeriodInterval, payments, setPayments]);
 
-  // Only ever show current pay period's payments (derived, never full list)
+  // Only ever show current pay period's payments (derived, never full list). Still runs when
+  // payments[] is empty but the snowball is > 0 so a split snowball row can appear on its own.
   const paymentsThisPeriod = useMemo(() => {
-    if (!payDate || !payments?.length || !payPeriodInterval) return [];
-    const virtual = getVirtualPaymentsForCurrentPeriod(payments, payPeriodInterval, payDate);
+    if (!payDate || !payPeriodInterval || (!payments?.length && snowball <= 0)) return [];
+    const virtual = getVirtualPaymentsForCurrentPeriod(payments, payPeriodInterval, payDate, snowballConfig);
     // Hide paid-off debts from main payment view (they appear on Debt page)
     return virtual.filter((p) => !(p.type === "DEBT" && p.total != null && p.total <= 0));
-  }, [payments, payDate, payPeriodInterval]);
+  }, [payments, payDate, payPeriodInterval, snowballConfig, snowball]);
 
   function handleEditPayment(p: Payment) {
+    if (isSnowballPayment(p)) {
+      setShowEditSnowball(true);
+      return;
+    }
     setPaymentToEdit(p);
     setShowPaymentInputs(true);
+  }
+
+  function handleSnowballSaved({ previousAmount, nextAmount, splitTouched }: EditSnowballSaveResult) {
+    if (!splitTouched && shouldPromptSnowballSplit({ payPeriodInterval, snowballSplit, previousAmount, nextAmount })) {
+      setSplitPromptState({ previousAmount, nextAmount });
+    }
   }
 
   function handleExtraPayment(p: Payment) {
@@ -202,41 +231,50 @@ export default function MainView() {
   }
 
   async function applySnowballToTarget(virtualPayment: Payment) {
-    if (!snowballTargetPaymentId || !activeBudgetId || !user) return;
+    if (!activeBudgetId || !user) return;
 
-    const snowballPayment = payments.find((p) => p.id === SNOWBALL_PAYMENT_ID);
-    const targetDebt = payments.find((p) => p.id === snowballTargetPaymentId);
-    if (!snowballPayment || !targetDebt) return;
+    const effectiveTargetId = resolveEffectiveSnowballTargetId(payments, snowballTargetPaymentId);
+    const targetDebt = effectiveTargetId ? payments.find((p) => p.id === effectiveTargetId) : undefined;
+    if (!targetDebt) return;
 
     const occurrenceDate = virtualPayment.dueDate.toDate();
-    const occurrenceKey = startOfDay(occurrenceDate).getTime().toString();
+    // Namespaced so it never collides with the target debt's own paidAmounts key on the same date.
+    const occurrenceKey = `snowball-${startOfDay(occurrenceDate).getTime()}`;
+    const wasAlreadyMarked = snowballPaidDates.some(
+      (d) => startOfDay(d.toDate()).getTime() === startOfDay(occurrenceDate).getTime(),
+    );
+    const nowPaid = !wasAlreadyMarked;
 
-    const updatedSnowball = togglePaidDates(snowballPayment, occurrenceDate);
+    const nextSnowballPaidDates = toggleDateInList(snowballPaidDates, occurrenceDate);
     const updatedTarget = applyAmountToTotal(targetDebt, virtualPayment.amount, occurrenceKey);
 
-    let updatedPayments: Payment[] = payments.map((p) => {
-      if (p.id === SNOWBALL_PAYMENT_ID) return updatedSnowball;
-      if (p.id === snowballTargetPaymentId) return updatedTarget;
-      return p;
-    });
+    let updatedPayments: Payment[] = payments.map((p) => (p.id === targetDebt.id ? updatedTarget : p));
 
+    let remainder = 0;
     if (updatedTarget.total! <= 0) {
-      const remainder = roundDollars(virtualPayment.amount - (targetDebt.total ?? 0));
-      updatedPayments = await handleDebtPayoff(targetDebt, updatedPayments, remainder);
+      remainder = roundDollars(virtualPayment.amount - (targetDebt.total ?? 0));
+      updatedPayments = await handleDebtPayoff(updatedTarget, updatedPayments, remainder);
     }
     setPayments(updatedPayments);
+    setSnowballPaidDates(nextSnowballPaidDates);
     await editDatabaseWithTransaction({
       t: {
         id: createTransactionId(user),
         type: "SNOWBALL",
         createdAt: firestore.Timestamp.now(),
+        amount: virtualPayment.amount,
         nvelopeOrPaymentId: virtualPayment.id,
-        description: `Applied snowball to  "${targetDebt?.name}"`,
+        description: `Applied $${virtualPayment.amount.toFixed(2)} snowball to "${targetDebt.name}"`,
         createdBy: user.email ?? user.uid,
       },
-      budgetId: activeBudgetId!,
-      func: () => editPayments(updatedPayments, activeBudgetId!),
+      budgetId: activeBudgetId,
+      func: async () => {
+        await editPayments(updatedPayments, activeBudgetId);
+        await editSnowballConfig(activeBudgetId, { paidDates: nextSnowballPaidDates });
+      },
     });
+
+    if (nowPaid) void maybeRequestReviewForMilestone();
   }
 
   // Persists the payoff itself. Does NOT touch the snowball or any remainder - both are deferred to the Congrats modal,
@@ -285,8 +323,9 @@ export default function MainView() {
     let workingPayments = paymentsAtPayoff;
 
     if (roll && targetId) {
-      workingPayments = rollSnowballOnPayoff(workingPayments, paidOffPayment, payDate);
       const nextTarget = workingPayments.find((p) => p.id === targetId);
+      const nextSnowball = roundDollars(snowball + (paidOffPayment.amount ?? 0));
+      setSnowball(nextSnowball);
       setSnowballTargetPaymentId(targetId);
       await addTransaction(
         {
@@ -299,7 +338,10 @@ export default function MainView() {
         },
         activeBudgetId,
       );
-      await editSnowballTargetPaymentId(activeBudgetId, targetId);
+      await editSnowballConfig(activeBudgetId, { amount: nextSnowball, targetPaymentId: targetId });
+      if (shouldPromptSnowballSplit({ payPeriodInterval, snowballSplit, previousAmount: snowball, nextAmount: nextSnowball })) {
+        setSplitPromptState({ previousAmount: snowball, nextAmount: nextSnowball });
+      }
     }
 
     let cascadePayoff: typeof pendingPayoff | null = null;
@@ -403,7 +445,10 @@ export default function MainView() {
       (p) => p.id === originalId && p.type === "DEBT" && p.total != null && p.total <= 0,
     );
     if (paidOffPayment) {
-      updatedPayments = await handleDebtPayoff(paidOffPayment, updatedPayments);
+      // virtualPayment.amount already includes any combined-mode snowball extra, so any excess
+      // over the debt's remaining balance is overpayment surplus the Congrats modal should offer to roll/apply.
+      const remainder = roundDollars(Math.max(0, virtualPayment.amount - (originalPayment.total ?? 0)));
+      updatedPayments = await handleDebtPayoff(paidOffPayment, updatedPayments, remainder);
     }
     setPayments(updatedPayments);
     if (paidOffPayment) {
@@ -450,7 +495,7 @@ export default function MainView() {
         type: spending ? "SPEND" : "CASH",
         amount: roundDollars(cashAmount),
         ...(cashName.trim() ? { note: cashName.trim() } : {}),
-        description: spending ? "Spent cash" : "Added cash",
+        description: `${spending ? "Spent" : "Added"} $${roundDollars(cashAmount).toFixed(2)} cash`,
         createdAt: firestore.Timestamp.now(),
         createdBy: user.email ?? user.uid,
       },
@@ -656,6 +701,27 @@ export default function MainView() {
         onPaymentUpdated={handleExtraPaymentUpdated}
       />
       <OnboardingModal visible={showOnboarding} onDismiss={handleOnboardingDismiss} />
+      <EditSnowballModal
+        visible={showEditSnowball}
+        onClose={() => setShowEditSnowball(false)}
+        onSaved={handleSnowballSaved}
+      />
+      {splitPromptState && payDate && (
+        <SplitSnowballPromptModal
+          visible
+          monthlyAmount={splitPromptState.nextAmount}
+          perPayPeriodAmount={roundDollars(splitPromptState.nextAmount / getPayPeriodsInMonth(payDate, payPeriodInterval))}
+          targetName={
+            getSnowballName(payments, resolveEffectiveSnowballTargetId(payments, snowballTargetPaymentId) ?? "")
+          }
+          onSplit={async () => {
+            setSnowballSplit(true);
+            setSplitPromptState(null);
+            if (activeBudgetId) await editSnowballConfig(activeBudgetId, { split: true });
+          }}
+          onKeep={() => setSplitPromptState(null)}
+        />
+      )}
       {pendingPayoff && (
         <CongratsPaidOffModal
           // Remount on each payoff (including cascades) so the roll/target/surplus

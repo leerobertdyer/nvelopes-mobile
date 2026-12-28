@@ -65,8 +65,28 @@ export function isSnowballPayment(p: Payment): boolean {
   return p.id === SNOWBALL_PAYMENT_ID || p.name.toUpperCase() === SNOWBALL_PAYMENT_NAME.toUpperCase();
 }
 
-export function getSnowballAmount(payments: Payment[]): number {
-  return payments.find(isSnowballPayment)?.amount ?? 0;
+export interface ExtractedLegacySnowball {
+  payments: Payment[];
+  snowball: number;
+  snowballSplit: boolean;
+  snowballPaidDates: Timestamp[];
+}
+
+/**
+ * Pulls a legacy synthetic SNOWBALL row out of a payments[] array (older budgets/backups
+ * stored the snowball this way instead of as flat fields on the budget data doc).
+ * Returns null if no legacy row is present.
+ */
+export function extractLegacySnowballFromPayments(payments: Payment[]): ExtractedLegacySnowball | null {
+  const idx = payments.findIndex(isSnowballPayment);
+  if (idx === -1) return null;
+  const legacy = payments[idx];
+  return {
+    payments: payments.filter((_, i) => i !== idx),
+    snowball: roundDollars(legacy.amount ?? 0),
+    snowballSplit: legacy.interval === SPLIT,
+    snowballPaidDates: legacy.paidDates ?? [],
+  };
 }
 
 export function getSnowballName(payments: Payment[], snowballTargetPaymentId: string): string {
@@ -178,30 +198,35 @@ function getYearlyOccurrencesFromToday(payment: Payment, today: Date, maxCount: 
   return occurrences;
 }
 
-/** Upcoming occurrence rows from today through the pay-ahead window for this bill/debt. */
+/**
+ * Upcoming occurrence rows from today through the pay-ahead window for this bill/debt.
+ * `extraPerOccurrence` (e.g. a combined-mode snowball extra) is added onto each occurrence's
+ * amount - callers resolve that amount themselves via getSnowballExtraForDebtOccurrence.
+ */
 export function getUpcomingOccurrencesForPayment(
   payment: Payment,
   payPeriodInterval: Interval,
   payDate: Timestamp,
   today: Date = startOfDay(new Date()),
+  extraPerOccurrence: number = 0,
 ): Payment[] {
   const rangeStart = startOfDay(today);
   const rangeEnd = getPayAheadHorizonEnd(payment, rangeStart);
 
+  let occurrences: Payment[];
   if (payment.interval === WEEKLY || payment.interval === BIWEEKLY || payment.interval === SPLIT) {
-    return getPaymentOccurrencesInRange(payment, payPeriodInterval, payDate, rangeStart, rangeEnd);
+    occurrences = getPaymentOccurrencesInRange(payment, payPeriodInterval, payDate, rangeStart, rangeEnd);
+  } else if (payment.interval === YEARLY) {
+    occurrences = getYearlyOccurrencesFromToday(payment, rangeStart, 2);
+  } else if (payment.interval === MONTHLY || payment.type === "DEBT" || payment.interval === undefined) {
+    occurrences = getMonthlyStyleOccurrencesInRange(payment, rangeStart, rangeEnd);
+  } else {
+    occurrences = getPaymentOccurrencesInRange(payment, payPeriodInterval, payDate, rangeStart, rangeEnd);
   }
-  if (payment.interval === YEARLY) {
-    return getYearlyOccurrencesFromToday(payment, rangeStart, 2);
-  }
-  if (
-    payment.interval === MONTHLY ||
-    payment.type === "DEBT" ||
-    payment.interval === undefined
-  ) {
-    return getMonthlyStyleOccurrencesInRange(payment, rangeStart, rangeEnd);
-  }
-  return getPaymentOccurrencesInRange(payment, payPeriodInterval, payDate, rangeStart, rangeEnd);
+
+  return extraPerOccurrence > 0
+    ? occurrences.map((o) => ({ ...o, amount: roundDollars(o.amount + extraPerOccurrence) }))
+    : occurrences;
 }
 
 export type NextOccurrenceForPaidUI = {

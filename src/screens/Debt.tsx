@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Keyboard, Modal, Pressable, TextInput, View } from "react-native";
 import { Picker } from "@react-native-picker/picker";
 import Entypo from "@expo/vector-icons/Entypo";
 import firestore from "@react-native-firebase/firestore";
 import { format, parse } from "date-fns";
 import Toast from "react-native-toast-message";
 import { reportError } from "../util/errorLogger";
-import { maybeRequestReviewForMilestone } from "../util/reviewPrompt";
 import Loading from "../components/Loading";
 import CongratsPaidOffModal from "../components/Payments/CongratsPaidOffModal";
 import ExtraPaymentModal from "../components/Payments/ExtraPaymentModal";
-import ActionButtonBar from "../components/Buttons/ActionButtonBar";
+import EditSnowballModal, { type EditSnowballSaveResult } from "../components/Payments/EditSnowballModal";
+import SplitSnowballPromptModal from "../components/Payments/SplitSnowballPromptModal";
 import PaymentForm from "../components/Forms/PaymentForm";
 import MoneyInput from "../components/Payments/MoneyInput";
 import Btn from "../components/Buttons/Btn";
-import Spacer from "../components/Spacer";
 import { MyText } from "../components/MyText";
 import { useAuth } from "../context/AuthContext/useAuth";
 import { useBudget } from "../context/BudgetContext/useBudget";
@@ -23,7 +22,7 @@ import {
   addTransaction,
   editDatabaseWithTransaction,
   editPayments,
-  editSnowballTargetPaymentId,
+  editSnowballConfig,
   editTotalSpendingBudget,
 } from "../firebase/editData";
 import { Payment } from "../types";
@@ -32,23 +31,16 @@ import {
   calculatePayoffDate,
   calculateSnowballPayoffDate,
   createTransactionId,
-  deriveIsPaid,
+  getPayPeriodsInMonth,
   getRemainingDebtsForSnowball,
-  getVirtualPaymentsForCurrentPeriod,
   paymentsTotal,
   removeVirtualIdPortion,
-  rollSnowballOnPayoff,
-  setSnowballAmount,
+  shouldPromptSnowballSplit,
   type SurplusDisposition,
 } from "../util/util";
 import { roundDollars } from "../util/bankStyleMoney";
-import {
-  computeUpdatedPayment,
-  getSnowballAmount,
-  getSnowballName,
-  isSnowballPayment,
-  resolvePaymentForPaidToggle,
-} from "../util/paymentUtils";
+import { getSnowballName } from "../util/paymentUtils";
+import { MONTHLY } from "../constants";
 
 function InterestRateInput({ d, onSave }: { d: Payment; onSave: (d: Payment, rate: number) => void }) {
   const [value, setValue] = useState(d.interestRate != null ? String(d.interestRate) : "");
@@ -94,21 +86,21 @@ export default function Debt() {
     payDate,
     snowballTargetPaymentId,
     setSnowballTargetPaymentId,
+    snowball,
+    setSnowball,
+    snowballSplit,
+    setSnowballSplit,
     totalSpendingBudget,
     setTotalSpendingBudget,
   } = useDatabase();
 
   const { remainingDebt } = paymentsTotal(payments, payPeriodInterval, payDate ?? null);
 
-  const paymentsThisPeriod = useMemo(() => {
-    if (!payDate || !payments?.length || !payPeriodInterval) return [];
-    return getVirtualPaymentsForCurrentPeriod(payments, payPeriodInterval, payDate);
-  }, [payments, payDate, payPeriodInterval]);
-
   const [isLoading, setIsLoading] = useState(true);
   const [extraMonthly, setExtraMonthly] = useState(0);
   const [showEditSnowball, setShowEditSnowball] = useState(false);
   const [showSnowballTarget, setShowSnowballTarget] = useState(false);
+  const [splitPromptState, setSplitPromptState] = useState<{ previousAmount: number; nextAmount: number } | null>(null);
   const [debtPendingDelete, setDebtPendingDelete] = useState<Payment | null>(null);
   const [showDeletePayment, setShowDeletePayment] = useState(false);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -122,18 +114,13 @@ export default function Debt() {
     /** Amount the payment exceeded the debt's remaining balance by, still awaiting a disposition. */
     remainder: number;
   } | null>(null);
-  const [newSnowballAmount, setNewSnowballAmount] = useState(getSnowballAmount(payments));
-
-  useEffect(() => {
-    setNewSnowballAmount(getSnowballAmount(payments));
-  }, [payments]);
 
   const { activeDebts, debts, paidOffDebts } = useMemo(() => {
     const active: Payment[] = [];
     const paidOff: Payment[] = [];
 
     for (const p of payments) {
-      if (p.type !== "DEBT" || isSnowballPayment(p)) continue;
+      if (p.type !== "DEBT") continue;
       if (p.total != null && p.total <= 0) {
         paidOff.push(p);
       } else {
@@ -158,7 +145,7 @@ export default function Debt() {
     let changed = false;
 
     const nextPayments = payments.map((p) => {
-      if (p.type !== "DEBT" || isSnowballPayment(p)) return p;
+      if (p.type !== "DEBT") return p;
       if (p.total != null && p.total <= 0) return p;
 
       const resp = calculatePayoffDate(p);
@@ -194,25 +181,17 @@ export default function Debt() {
       ? snowballTargetPaymentId
       : (debtsByLowestOwed[0]?.id ?? null);
 
-  async function handleUpdateSnowball(n: number) {
-    if (!user || !activeBudgetId) return;
-    const newPayments = setSnowballAmount(payments, n, payDate);
-    setPayments(newPayments);
-    setNewSnowballAmount(n);
-    await editDatabaseWithTransaction({
-      t: {
-        id: createTransactionId(user),
-        type: "SNOWBALL",
-        createdAt: firestore.Timestamp.now(),
-        amount: roundDollars(n),
-        description: `Manually set snowball to $${n.toFixed(2)}`,
-        createdBy: user.email ?? user.uid,
-      },
-      budgetId: activeBudgetId,
-      func: () => editPayments(newPayments, activeBudgetId),
-    });
-    setShowEditSnowball(false);
-    Toast.show({ type: "success", text1: "Snowball updated" });
+  function handleSnowballSaved({ previousAmount, nextAmount, splitTouched }: EditSnowballSaveResult) {
+    if (!splitTouched && shouldPromptSnowballSplit({ payPeriodInterval, snowballSplit, previousAmount, nextAmount })) {
+      setSplitPromptState({ previousAmount, nextAmount });
+    }
+  }
+
+  async function handleToggleSplit() {
+    if (!activeBudgetId) return;
+    const next = !snowballSplit;
+    setSnowballSplit(next);
+    await editSnowballConfig(activeBudgetId, { split: next });
   }
 
   async function saveDebtInformation(d: Payment) {
@@ -273,7 +252,7 @@ export default function Debt() {
           createdBy: user.email ?? user.uid,
         },
         budgetId: activeBudgetId,
-        func: () => editSnowballTargetPaymentId(activeBudgetId, debtId),
+        func: () => editSnowballConfig(activeBudgetId, { targetPaymentId: debtId }),
       });
       Toast.show({ type: "success", text1: "Snowball target updated" });
       setShowSnowballTarget(false);
@@ -319,8 +298,9 @@ export default function Debt() {
     let workingPayments = paymentsAtPayoff;
 
     if (roll && targetId) {
-      workingPayments = rollSnowballOnPayoff(workingPayments, paidOffPayment, payDate);
       const nextTarget = workingPayments.find((p) => p.id === targetId);
+      const nextSnowball = roundDollars(snowball + (paidOffPayment.amount ?? 0));
+      setSnowball(nextSnowball);
       setSnowballTargetPaymentId(targetId);
       await addTransaction(
         {
@@ -333,7 +313,10 @@ export default function Debt() {
         },
         activeBudgetId,
       );
-      await editSnowballTargetPaymentId(activeBudgetId, targetId);
+      await editSnowballConfig(activeBudgetId, { amount: nextSnowball, targetPaymentId: targetId });
+      if (shouldPromptSnowballSplit({ payPeriodInterval, snowballSplit, previousAmount: snowball, nextAmount: nextSnowball })) {
+        setSplitPromptState({ previousAmount: snowball, nextAmount: nextSnowball });
+      }
     }
 
     let cascadePayoff: typeof pendingPayoff | null = null;
@@ -409,62 +392,6 @@ export default function Debt() {
     setShowDeletePayment(true);
   }
 
-  async function handleTogglePaid(debt: Payment) {
-    if (!user || !activeBudgetId) return;
-    const virtualPayment = resolvePaymentForPaidToggle(debt, paymentsThisPeriod);
-    const originalPayment = payments.find((p) => p.id === debt.id);
-    if (!originalPayment) return;
-
-    const occurrenceDate = virtualPayment.dueDate.toDate();
-    const nowPaid = !deriveIsPaid(originalPayment, occurrenceDate);
-
-    const updatedPayment = computeUpdatedPayment(originalPayment, virtualPayment);
-    let updatedPayments = payments.map((p) => (p.id === debt.id ? updatedPayment : p));
-
-    const paidOffPayment = updatedPayments.find((p) => p.id === debt.id && p.type === "DEBT" && p.total != null && p.total <= 0);
-    if (paidOffPayment) {
-      await addTransaction(
-        {
-          id: createTransactionId(user),
-          type: "PAID_OFF",
-          createdAt: firestore.Timestamp.now(),
-          nvelopeOrPaymentId: paidOffPayment.id,
-          description: `Paid off "${paidOffPayment.name}"`,
-          createdBy: user.email ?? user.uid,
-        },
-        activeBudgetId,
-      );
-      Toast.show({ type: "success", text1: `${paidOffPayment.name} paid off!` });
-      setPendingPayoff({
-        paidOffPayment,
-        paymentsAtPayoff: updatedPayments,
-        remainder: 0,
-      });
-    }
-
-    setPayments(updatedPayments);
-    if (paidOffPayment) {
-      // PAID_OFF was already logged above for this tap; don't also log PAID.
-      await editPayments(updatedPayments, activeBudgetId);
-    } else {
-      await editDatabaseWithTransaction({
-        t: {
-          id: createTransactionId(user),
-          type: "PAID",
-          createdAt: firestore.Timestamp.now(),
-          amount: virtualPayment.amount,
-          description: `Marked "${updatedPayment.name}" ${nowPaid ? "paid" : "unpaid"} for ${format(occurrenceDate, "MMM d")} ($${virtualPayment.amount.toFixed(2)})`,
-          nvelopeOrPaymentId: updatedPayment.id,
-          createdBy: user.email ?? user.uid,
-        },
-        budgetId: activeBudgetId,
-        func: () => editPayments(updatedPayments, activeBudgetId),
-      });
-    }
-
-    if (nowPaid) void maybeRequestReviewForMilestone();
-  }
-
   if (isLoading) return <Loading text="Crunching Numbers" />;
 
   const payoffDatesParsed = debts
@@ -476,7 +403,7 @@ export default function Debt() {
 
   const snowballPayoffDate = calculateSnowballPayoffDate(
     debts,
-    getSnowballAmount(payments),
+    snowball,
     effectiveSnowballTargetId,
     new Date(),
     extraMonthly || undefined,
@@ -581,12 +508,21 @@ export default function Debt() {
           <View className="flex-row items-center justify-between">
             <View>
               <MyText className="text-my-black-light text-xs">Monthly Snowball</MyText>
-              <MyText className="text-my-green-dark text-base font-bold">${getSnowballAmount(payments).toFixed(2)}</MyText>
+              <MyText className="text-my-green-dark text-base font-bold">${snowball.toFixed(2)}</MyText>
             </View>
             <Pressable onPress={() => setShowEditSnowball(true)}>
               <MyText className="text-my-blue-dark underline text-sm">Edit</MyText>
             </Pressable>
           </View>
+
+          {payPeriodInterval !== MONTHLY && snowball > 0 && (
+            <Pressable onPress={handleToggleSplit} className="flex-row items-center justify-between">
+              <MyText className="text-my-black-light text-xs">
+                {snowballSplit ? "Split across pay periods" : "Combined with target debt"}
+              </MyText>
+              <MyText className="text-my-blue-dark underline text-sm">{snowballSplit ? "Un-split" : "Split"}</MyText>
+            </Pressable>
+          )}
         </View>
       </View>
 
@@ -678,39 +614,26 @@ export default function Debt() {
         </View>
       )}
 
-      {/* Edit Snowball Modal */}
-      {showEditSnowball && (
-        <Modal onRequestClose={() => setShowEditSnowball(false)}>
-          <View className="flex-1 w-full bg-my-white-light">
-            <View className="w-full items-center mt-[4rem] p-4 gap-1 bg-my-white-dark/70">
-              <MyText className="text-my-black-dark text-center text-3xl">❄️ Snowball</MyText>
-              <MyText className="text-my-black-light text-xs uppercase">Monthly Extra Payment</MyText>
-            </View>
-            <View className="w-full bg-my-black-light px-4 py-2.5 items-center">
-              <MyText className="text-my-white-light/70 text-xs">Current Snowball</MyText>
-              <MyText className="text-my-green-light text-base font-bold">${getSnowballAmount(payments).toFixed(2)}</MyText>
-            </View>
-
-            <ScrollView
-              className="flex-1 w-full"
-              contentContainerClassName="flex-grow justify-center items-center px-4 pb-8 gap-4"
-              keyboardShouldPersistTaps="handled"
-            >
-              <View className="bg-my-blue-dark w-[90%] rounded-md p-6">
-                <MoneyInput
-                  id="newSnowballAmount"
-                  label=""
-                  value={newSnowballAmount}
-                  onChange={(n) => setNewSnowballAmount(Number(n))}
-                  placeholder={`$${getSnowballAmount(payments).toFixed(2)}`}
-                />
-              </View>
-              <Btn color="green" onPress={() => handleUpdateSnowball(newSnowballAmount)} text="Save" />
-              <Spacer h={2} />
-              <ActionButtonBar onBack={() => setShowEditSnowball(false)} />
-            </ScrollView>
-          </View>
-        </Modal>
+      <EditSnowballModal
+        visible={showEditSnowball}
+        onClose={() => setShowEditSnowball(false)}
+        onSaved={handleSnowballSaved}
+      />
+      {splitPromptState && (
+        <SplitSnowballPromptModal
+          visible
+          monthlyAmount={splitPromptState.nextAmount}
+          perPayPeriodAmount={
+            payDate ? roundDollars(splitPromptState.nextAmount / getPayPeriodsInMonth(payDate, payPeriodInterval)) : 0
+          }
+          targetName={effectiveSnowballTargetId ? getSnowballName(payments, effectiveSnowballTargetId) : "your target debt"}
+          onSplit={async () => {
+            setSnowballSplit(true);
+            setSplitPromptState(null);
+            if (activeBudgetId) await editSnowballConfig(activeBudgetId, { split: true });
+          }}
+          onKeep={() => setSplitPromptState(null)}
+        />
       )}
 
       {showDeletePayment && debtPendingDelete && (

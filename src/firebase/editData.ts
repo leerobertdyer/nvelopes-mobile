@@ -1,9 +1,10 @@
-import type { Payment, Nvelope, Interval, NvelopesTransaction } from "../types";
+import type { Payment, Nvelope, Interval, NvelopesTransaction, SnowballConfig } from "../types";
 import firestore, { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import auth from "@react-native-firebase/auth";
 import type { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { budgetDataRef } from "./budgets";
 import { cleanPaymentsForFirebase, createTransactionId } from "../util/util";
+import { extractLegacySnowballFromPayments } from "../util/paymentUtils";
 import { roundDollars } from "../util/bankStyleMoney";
 import { getCachedUsername } from "../context/AuthContext/usernameCache";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -215,8 +216,18 @@ export async function editTotalSpendingBudget(newTotal: number, budgetId: string
  * This would enable pie charts, spending trends, and period comparisons.
  */
 
-export async function editSnowballTargetPaymentId(budgetId: string, paymentId: string | null) {
-  await budgetDataRef(budgetId).update({ snowballTargetPaymentId: paymentId });
+/** Atomically updates any subset of the snowball's flat fields on the budget data doc. */
+export async function editSnowballConfig(budgetId: string, patch: Partial<SnowballConfig>) {
+  const update: Record<string, unknown> = {};
+  if (patch.amount !== undefined) update.snowball = roundDollars(patch.amount);
+  if (patch.targetPaymentId !== undefined) update.snowballTargetPaymentId = patch.targetPaymentId;
+  if (patch.split !== undefined) update.snowballSplit = patch.split;
+  if (patch.paidDates !== undefined) update.snowballPaidDates = patch.paidDates;
+  try {
+    await budgetDataRef(budgetId).update(update);
+  } catch (error) {
+    reportError(error, { area: "firestore", action: "editSnowballConfig" });
+  }
 }
 
 const TEN_MINUTES_MS = 10 * 60 * 1000; // 10 minutes in milliseconds
@@ -291,6 +302,8 @@ export async function backupUserDataSafe(user: User, budgetId: string) {
       shouldReset: data.shouldReset ?? false,
       snowball: data.snowball ?? 0,
       snowballTargetPaymentId: data.snowballTargetPaymentId ?? null,
+      snowballSplit: data.snowballSplit ?? false,
+      snowballPaidDates: data.snowballPaidDates ?? [],
       totalSpendingBudget: data.totalSpendingBudget ?? 0,
     };
     const backupsCollectionRef = firestore().collection(`userBackups/${user.uid}/backups`);
@@ -330,15 +343,34 @@ export async function restoreFromSafeBackup(backupId: string, user: User, budget
       totalSpendingBudget: currentData.totalSpendingBudget ?? 0,
       payDate: currentData.payDate ?? null,
       payPeriodInterval: currentData.payPeriodInterval ?? "MONTHLY",
+      snowball: currentData.snowball ?? 0,
+      snowballTargetPaymentId: currentData.snowballTargetPaymentId ?? null,
+      snowballSplit: currentData.snowballSplit ?? false,
+      snowballPaidDates: currentData.snowballPaidDates ?? [],
     });
     const backupDocRef = firestore().doc(`userBackups/${user.uid}/backups/${backupId}`);
     const backupSnap = await backupDocRef.get();
     if (!backupSnap.exists) return null;
     const b = backupSnap.data();
     if (!b) return;
+
+    // Older backups may still carry the snowball as a synthetic payments[] row.
+    const legacy = extractLegacySnowballFromPayments((b.payments ?? []) as Payment[]);
+    const restoredPayments = legacy?.payments ?? ((b.payments ?? []) as Payment[]);
+    const restoredSnowball = legacy?.snowball ?? (b.snowball ?? 0);
+    const restoredSnowballSplit = legacy?.snowballSplit ?? (b.snowballSplit ?? false);
+    const restoredSnowballPaidDates = legacy?.snowballPaidDates ?? (b.snowballPaidDates ?? []);
+    const restoredSnowballTargetPaymentId = b.snowballTargetPaymentId ?? null;
+
     await editTotalSpendingBudget(Number(b.totalSpendingBudget), budgetId);
     await editEnvelopes(b.nvelopes ?? [], budgetId);
-    await editPayments(b.payments ?? [], budgetId);
+    await editPayments(restoredPayments, budgetId);
+    await editSnowballConfig(budgetId, {
+      amount: restoredSnowball,
+      targetPaymentId: restoredSnowballTargetPaymentId,
+      split: restoredSnowballSplit,
+      paidDates: restoredSnowballPaidDates,
+    });
     await addTransaction(
       {
         id: createTransactionId(user),
@@ -349,7 +381,14 @@ export async function restoreFromSafeBackup(backupId: string, user: User, budget
       },
       budgetId,
     );
-    return b;
+    return {
+      ...b,
+      payments: restoredPayments,
+      snowball: restoredSnowball,
+      snowballTargetPaymentId: restoredSnowballTargetPaymentId,
+      snowballSplit: restoredSnowballSplit,
+      snowballPaidDates: restoredSnowballPaidDates,
+    };
   } catch (error) {
     reportError(error, { area: "backup", action: "restoreFromSafeBackup" });
     return null;
@@ -393,6 +432,10 @@ export interface AsyncStorageBackup {
     totalSpendingBudget: number;
     payDate: unknown;
     payPeriodInterval: string;
+    snowball: number;
+    snowballTargetPaymentId: string | null;
+    snowballSplit: boolean;
+    snowballPaidDates: unknown[];
   };
   timestamp: string;
   reason: string;
@@ -407,6 +450,10 @@ export async function saveToAsyncStorageBackup(userData: {
   totalSpendingBudget: number;
   payDate: unknown;
   payPeriodInterval: string;
+  snowball: number;
+  snowballTargetPaymentId: string | null;
+  snowballSplit: boolean;
+  snowballPaidDates: unknown[];
 }): Promise<void> {
   try {
     const backup: AsyncStorageBackup = {
@@ -466,7 +513,15 @@ function toTimestamp(obj: unknown): Timestamp | null {
 export async function restoreFromAsyncStorageBackup(
   user: User,
   budgetId: string,
-): Promise<{ payments: Payment[]; envelopes: Nvelope[]; totalSpendingBudget: number } | null> {
+): Promise<{
+  payments: Payment[];
+  envelopes: Nvelope[];
+  totalSpendingBudget: number;
+  snowball: number;
+  snowballTargetPaymentId: string | null;
+  snowballSplit: boolean;
+  snowballPaidDates: Timestamp[];
+} | null> {
   if (!user) return null;
   const backup = await getAsyncStorageBackup();
   if (!backup) return null;
@@ -483,10 +538,20 @@ export async function restoreFromAsyncStorageBackup(
     });
     const envelopes = data.envelopes ?? [];
     const totalSpendingBudget = Number(data.totalSpendingBudget);
+    const snowball = Number(data.snowball ?? 0);
+    const snowballTargetPaymentId = data.snowballTargetPaymentId ?? null;
+    const snowballSplit = Boolean(data.snowballSplit ?? false);
+    const snowballPaidDates = (data.snowballPaidDates ?? []).map(toTimestamp).filter((t): t is Timestamp => t !== null);
 
     await editTotalSpendingBudget(totalSpendingBudget, budgetId);
     await editEnvelopes(envelopes, budgetId);
     await editPayments(payments, budgetId);
+    await editSnowballConfig(budgetId, {
+      amount: snowball,
+      targetPaymentId: snowballTargetPaymentId,
+      split: snowballSplit,
+      paidDates: snowballPaidDates,
+    });
     await addTransaction(
       {
         id: createTransactionId(user),
@@ -498,7 +563,7 @@ export async function restoreFromAsyncStorageBackup(
       budgetId,
     );
     await clearAsyncStorageBackup();
-    return { payments, envelopes, totalSpendingBudget };
+    return { payments, envelopes, totalSpendingBudget, snowball, snowballTargetPaymentId, snowballSplit, snowballPaidDates };
   } catch (error) {
     reportError(error, { area: "backup", action: "restoreFromAsyncStorageBackup" });
     return null;

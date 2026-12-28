@@ -9,6 +9,12 @@ interface IDatabaseContext {
     setIsLoadingDb: (b: boolean) => void;
     snowballTargetPaymentId: string | null;
     setSnowballTargetPaymentId: (id: string | null) => void;
+    snowball: number;
+    setSnowball: (amount: number) => void;
+    snowballSplit: boolean;
+    setSnowballSplit: (split: boolean) => void;
+    snowballPaidDates: Timestamp[];
+    setSnowballPaidDates: (dates: Timestamp[]) => void;
     payDate: Timestamp | null | undefined
     setPayDate: (payDate: Timestamp | null | undefined) => void
     payPeriodInterval: Interval

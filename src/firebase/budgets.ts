@@ -51,6 +51,8 @@ export async function createFirstBudget(user: User, name?: string): Promise<stri
       oneTimeCash: null,
       snowball: 0,
       snowballTargetPaymentId: null,
+      snowballSplit: false,
+      snowballPaidDates: [],
       isNewUser: true,
       backups: null,
     };
@@ -99,6 +101,8 @@ export async function createBudget(
       oneTimeCash: null,
       snowball: 0,
       snowballTargetPaymentId: null,
+      snowballSplit: false,
+      snowballPaidDates: [],
       isNewUser: false,
       backups: null,
     };

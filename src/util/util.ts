@@ -1,4 +1,4 @@
-import type { Payment, Interval, IntervalDates } from "../types";
+import type { Payment, Interval, IntervalDates, SnowballConfig } from "../types";
 import {
   BIWEEKLY,
   MONTHLY,
@@ -279,7 +279,12 @@ export function getEffectivePaymentAmount(p: Payment): number {
 
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
-export function paymentsTotal(payments: Payment[], payPeriodInterval: Interval, payDate: Timestamp | null) {
+export function paymentsTotal(
+  payments: Payment[],
+  payPeriodInterval: Interval,
+  payDate: Timestamp | null,
+  snowball?: SnowballConfig,
+) {
   const remainingDebt = payments.reduce((acc, p: Payment) => {
     return p.type === "DEBT" && p.total ? acc + p.total : acc;
   }, 0);
@@ -296,7 +301,7 @@ export function paymentsTotal(payments: Payment[], payPeriodInterval: Interval, 
   }
 
   // Get all virtual payments for the month, then filter for current period totals
-  const virtualPayments = getVirtualPaymentsForCurrentPeriod(payments, payPeriodInterval, payDate);
+  const virtualPayments = getVirtualPaymentsForCurrentPeriod(payments, payPeriodInterval, payDate, snowball);
   const totalMonthlyPayments = virtualPayments.reduce((acc, p: Payment) => acc + getEffectivePaymentAmount(p), 0);
   const currentBills = virtualPayments.reduce((acc, p: Payment) => {
     if (p.type === "ONE_TIME") return acc + p.amount;
@@ -535,44 +540,87 @@ export function pickNextSnowballTarget(payments: Payment[], paidOffId: string): 
   return getRemainingDebtsForSnowball(payments, paidOffId)[0] ?? null;
 }
 
-/** Sets the SNOWBALL row's amount, creating the row if it doesn't exist yet. */
-function upsertSnowballRow(payments: Payment[], amount: number, payDate: Timestamp | null | undefined): Payment[] {
-  const existing = payments.find((p) => p.id === SNOWBALL_PAYMENT_ID);
-  if (existing) {
-    return payments.map((p) => (p.id === SNOWBALL_PAYMENT_ID ? { ...p, amount } : p));
-  }
-  const snowballRow: Payment = {
-    id: SNOWBALL_PAYMENT_ID,
-    name: SNOWBALL_PAYMENT_NAME,
-    amount,
-    dueDate: payDate ?? Timestamp.now(),
-    interval: "SPLIT" as Interval,
-    recurring: true,
-    paidDates: [],
-    paidAmounts: {},
-    type: "DEBT",
-  };
-  return [...payments, snowballRow];
+/**
+ * Resolves which debt the snowball currently targets: the stored target if it's
+ * still an active debt, otherwise falls back to the lowest-balance active debt.
+ * Used consistently everywhere the snowball is displayed or applied so the UI and
+ * mark-paid logic never disagree about the current target.
+ */
+export function resolveEffectiveSnowballTargetId(payments: Payment[], snowballTargetPaymentId: string | null): string | null {
+  const target = payments.find((p) => p.id === snowballTargetPaymentId && p.type === "DEBT" && (p.total ?? 0) > 0);
+  if (target) return target.id;
+  return getRemainingDebtsForSnowball(payments)[0]?.id ?? null;
 }
 
 /**
- * Upserts the SNOWBALL payment row, adding the freed-up minimum payment from a
- * newly paid-off debt. This is the single source of truth for the accumulated
- * snowball amount (read via getSnowballAmount).
+ * True when the snowball should render/act as its own split-across-pay-periods row
+ * instead of being folded into the target debt's payment. Automatically reverts to
+ * combined (false) on monthly pay periods, a zero/negative amount, or when there's
+ * no active debt to receive it - callers don't need to re-check those separately.
  */
-export function rollSnowballOnPayoff(
-  payments: Payment[],
-  paidOffPayment: Payment,
-  payDate: Timestamp | null | undefined,
-): Payment[] {
-  const existing = payments.find((p) => p.id === SNOWBALL_PAYMENT_ID);
-  const newAmount = roundDollars((existing?.amount ?? 0) + (paidOffPayment.amount ?? 0));
-  return upsertSnowballRow(payments, newAmount, payDate);
+export function isSnowballEffectivelySplit(
+  snowball: SnowballConfig,
+  payPeriodInterval: Interval,
+  effectiveTargetId: string | null,
+): boolean {
+  return snowball.split && snowball.amount > 0 && payPeriodInterval !== MONTHLY && effectiveTargetId !== null;
 }
 
-/** Manually sets the snowball amount (e.g. from the Debt screen's edit form). */
-export function setSnowballAmount(payments: Payment[], amount: number, payDate: Timestamp | null | undefined): Payment[] {
-  return upsertSnowballRow(payments, amount, payDate);
+/** Snowball $ to add onto one occurrence of `debt`'s payment in combined mode (0 if split, not the target, or no snowball). */
+export function getSnowballExtraForDebtOccurrence(
+  debt: Payment,
+  snowball: SnowballConfig,
+  payPeriodInterval: Interval,
+  effectiveTargetId: string | null,
+): number {
+  if (snowball.amount <= 0 || debt.id !== effectiveTargetId) return 0;
+  if (isSnowballEffectivelySplit(snowball, payPeriodInterval, effectiveTargetId)) return 0;
+  return roundDollars(snowball.amount / periodsPerMonth(debt.interval));
+}
+
+/** Combined (min + snowball) amount for `debt`, capped at its remaining balance - never mutates the stored debt. */
+export function getEffectiveDebtAmountWithSnowball(
+  debt: Payment,
+  snowball: SnowballConfig,
+  payPeriodInterval: Interval,
+  effectiveTargetId: string | null,
+): number {
+  const combined = debt.amount + getSnowballExtraForDebtOccurrence(debt, snowball, payPeriodInterval, effectiveTargetId);
+  return debt.total != null ? Math.min(combined, debt.total) : combined;
+}
+
+/** In-memory Payment representing the snowball for split-mode occurrence generation; never persisted to payments[]. */
+export function buildVirtualSnowballPayment(snowball: SnowballConfig, payDate: Timestamp): Payment {
+  return {
+    id: SNOWBALL_PAYMENT_ID,
+    name: SNOWBALL_PAYMENT_NAME,
+    amount: snowball.amount,
+    dueDate: payDate,
+    interval: SPLIT as Interval,
+    recurring: true,
+    paidDates: snowball.paidDates,
+    paidAmounts: {},
+    type: "DEBT",
+  };
+}
+
+/** Adds/removes `date` (day-granularity) in a plain Timestamp[] list - used for the split snowball's own paidDates. */
+export function toggleDateInList(dates: Timestamp[], date: Date): Timestamp[] {
+  const target = startOfDay(date).getTime();
+  const exists = dates.some((d) => startOfDay(d.toDate()).getTime() === target);
+  if (exists) return dates.filter((d) => startOfDay(d.toDate()).getTime() !== target);
+  return [...dates, Timestamp.fromDate(startOfDay(date))];
+}
+
+/** Whether a just-created/grown snowball should prompt the user to split it across pay periods. */
+export function shouldPromptSnowballSplit(params: {
+  payPeriodInterval: Interval;
+  snowballSplit: boolean;
+  previousAmount: number;
+  nextAmount: number;
+}): boolean {
+  const { payPeriodInterval, snowballSplit, previousAmount, nextAmount } = params;
+  return payPeriodInterval !== MONTHLY && !snowballSplit && nextAmount > 0 && nextAmount > previousAmount;
 }
 
 /** What to do with snowball surplus (payment amount exceeding the target's remaining balance). */
@@ -853,13 +901,26 @@ export function getVirtualPaymentsForCurrentPeriod(
   payments: Payment[],
   payPeriodInterval: Interval,
   payDate: Timestamp,
+  snowball?: SnowballConfig,
 ): Payment[] {
   const virtualPayments: Payment[] = [];
   const { start: periodStart, end: periodEnd } = getCurrentIntervalDateRange(payPeriodInterval, payDate);
+  const effectiveTargetId = snowball ? resolveEffectiveSnowballTargetId(payments, snowball.targetPaymentId) : null;
+  const splitActive = snowball ? isSnowballEffectivelySplit(snowball, payPeriodInterval, effectiveTargetId) : false;
 
   for (const payment of payments) {
     const occurrences = getPaymentOccurrencesInRange(payment, payPeriodInterval, payDate, periodStart, periodEnd);
-    virtualPayments.push(...occurrences);
+    const extra = snowball ? getSnowballExtraForDebtOccurrence(payment, snowball, payPeriodInterval, effectiveTargetId) : 0;
+    const withSnowball = extra > 0 ? occurrences.map((o) => ({ ...o, amount: roundDollars(o.amount + extra) })) : occurrences;
+    virtualPayments.push(...withSnowball);
+  }
+
+  // Split mode renders the snowball as its own virtual row(s), generated the same way
+  // a real SPLIT-interval payment would be - never persisted in payments[].
+  if (splitActive && snowball) {
+    virtualPayments.push(
+      ...getPaymentOccurrencesInRange(buildVirtualSnowballPayment(snowball, payDate), payPeriodInterval, payDate, periodStart, periodEnd),
+    );
   }
 
   return virtualPayments.sort((a, b) => a.dueDate.toMillis() - b.dueDate.toMillis());
@@ -1006,17 +1067,13 @@ export function getTransactionDescription(t: { description?: string; note?: stri
 }
 
 /**
- * Single-word display label for a transaction's author: their username/first name,
+ * Display label for a transaction's author: their full "name shown on transactions" setting,
  * or the part of their email before @. Same resolution for every viewer (including
  * the author themselves) so budget history reads consistently for everyone sharing it.
  */
 export function getTransactionActorLabel(t: { createdBy: string; createdByName?: string }): string {
   const name = t.createdByName?.trim();
-  if (name && name !== t.createdBy) {
-    // Legacy rows may have snapshotted a full display name (e.g. "Lee Dyer") - collapse to first token.
-    const firstToken = name.split(/\s+/)[0];
-    if (firstToken) return firstToken;
-  }
+  if (name && name !== t.createdBy) return name;
   const at = t.createdBy.indexOf("@");
   return at > 0 ? t.createdBy.slice(0, at) : t.createdBy;
 }

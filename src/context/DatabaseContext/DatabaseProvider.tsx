@@ -14,6 +14,9 @@ import firestore from "@react-native-firebase/firestore";
 import { isFirestorePermissionDenied } from "../../firebase/firestoreErrors";
 import { reportError } from "../../util/errorLogger";
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
+import { isSnowballPayment } from "../../util/paymentUtils";
+import { cleanPaymentsForFirebase } from "../../util/util";
+import { SPLIT } from "../../constants";
 
 type Timestamp = FirebaseFirestoreTypes.Timestamp;
 
@@ -29,12 +32,17 @@ export default function DatabaseProvider({
   const { user } = useAuth();
   const { activeBudgetId, hasBudgets, handleRemovedFromBudget } = useBudget();
   const lastPaymentsWriteAtRef = useRef(0);
+  /** Guards the one-time lazy migration of a legacy SNOWBALL payments[] row onto this doc's flat fields (keyed by budgetId so it only fires once per budget). */
+  const hasMigratedSnowballRef = useRef<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
   const [isLoadingDb, setIsLoadingDb] = useState(true);
   const [snowballTargetPaymentId, setSnowballTargetPaymentId] = useState<
     string | null
   >(null);
+  const [snowball, setSnowball] = useState<number>(0);
+  const [snowballSplit, setSnowballSplit] = useState<boolean>(false);
+  const [snowballPaidDates, setSnowballPaidDates] = useState<Timestamp[]>([]);
   const [payDate, setPayDate] = useState<Timestamp | null | undefined>(
     undefined,
   );
@@ -55,6 +63,9 @@ export default function DatabaseProvider({
   /** Clears budget fields; leave documentExists/payDate to the snapshot (or explicit reset on logout). */
   function clearBudgetDataState() {
     setSnowballTargetPaymentId(null);
+    setSnowball(0);
+    setSnowballSplit(false);
+    setSnowballPaidDates([]);
     setPayPeriodInterval("MONTHLY");
     setEnvelopes([]);
     setPaymentsState([]);
@@ -123,7 +134,40 @@ export default function DatabaseProvider({
           setEnvelopes(data.envelopes ?? []);
           setPayDate(normalizeTimestamp(data.payDate) ?? null);
           setPayPeriodInterval(data.payPeriodInterval ?? "MONTHLY");
-          const snapshotPayments = (data.payments ?? []).map(normalizePayment);
+
+          let snapshotPayments = (data.payments ?? []).map(normalizePayment);
+          let resolvedSnowball = roundDollars(data.snowball ?? 0);
+          let resolvedSnowballSplit: boolean = data.snowballSplit ?? false;
+          let resolvedSnowballPaidDates = ((data.snowballPaidDates ?? []) as unknown[])
+            .map(normalizeTimestamp)
+            .filter((t): t is Timestamp => t !== null);
+
+          // One-time lazy migration: older budgets stored the snowball as a synthetic
+          // payment row (id "SNOWBALL") instead of these flat fields on this doc.
+          if (data.snowballSplit === undefined) {
+            const legacyIndex = snapshotPayments.findIndex(isSnowballPayment);
+            if (legacyIndex !== -1) {
+              const legacy = snapshotPayments[legacyIndex];
+              resolvedSnowball = roundDollars(legacy.amount ?? 0);
+              resolvedSnowballSplit = legacy.interval === SPLIT;
+              resolvedSnowballPaidDates = legacy.paidDates ?? [];
+              snapshotPayments = snapshotPayments.filter((_, i) => i !== legacyIndex);
+            }
+            if (hasMigratedSnowballRef.current !== activeBudgetId) {
+              hasMigratedSnowballRef.current = activeBudgetId;
+              void dataRef.update({
+                snowball: resolvedSnowball,
+                snowballSplit: resolvedSnowballSplit,
+                snowballPaidDates: resolvedSnowballPaidDates,
+                payments: cleanPaymentsForFirebase(snapshotPayments),
+              });
+            }
+          }
+
+          setSnowball(resolvedSnowball);
+          setSnowballSplit(resolvedSnowballSplit);
+          setSnowballPaidDates(resolvedSnowballPaidDates);
+
           if (
             Date.now() - lastPaymentsWriteAtRef.current >=
             PAYMENTS_WRITE_GUARD_MS
@@ -170,6 +214,12 @@ export default function DatabaseProvider({
     setIsLoadingDb,
     snowballTargetPaymentId,
     setSnowballTargetPaymentId,
+    snowball,
+    setSnowball,
+    snowballSplit,
+    setSnowballSplit,
+    snowballPaidDates,
+    setSnowballPaidDates,
     payDate,
     setPayDate,
     payPeriodInterval,
