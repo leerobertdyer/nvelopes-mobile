@@ -178,7 +178,11 @@ export default function MainView() {
       setShowEditSnowball(true);
       return;
     }
-    setPaymentToEdit(p);
+    // Always edit the stored record, never a "This period" virtual occurrence - those can carry a
+    // combined-mode snowball extra (or a divided SPLIT amount) baked into `amount` for display only,
+    // and saving the form would otherwise overwrite the real stored amount with that inflated value.
+    const stored = payments.find((sp) => sp.id === removeVirtualIdPortion(p));
+    setPaymentToEdit(stored ?? p);
     setShowPaymentInputs(true);
   }
 
